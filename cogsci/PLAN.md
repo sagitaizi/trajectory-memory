@@ -80,6 +80,49 @@ checked by him. Nothing in the SNN is built before its question is settled.
 | D4 | What is spiking and what is computed directly. |
 | D5 | The surprise signal in velocity, and its threshold. |
 | D6 | Settings: which are adjusted, on what, and which runs set them. |
+| D7 | An event-based motion pathway beside the frozen localiser: the target's speed read from the events in a window at the localiser's position, fed to the reaction, the map and the surprise score in place of differenced positions. How speed is read from events, the window, what is spiking. Open. |
+
+D7's first step, before any design: a plain (non-spiking) speed-from-events estimate in the
+localiser's window on the development pendulum runs, scored against the labels as in
+`scripts/cogsci/velocity_noise.py`. If it is no cleaner than differenced positions, D7's case
+rests on likeness to the brain's motion pathway alone. D7 moves the runs past Dec 7.
+
+Result (`scripts/cogsci/event_speed.py 50`, three development pendulum runs, 50 px window):
+speed error as a fraction of the pendulum's speed (rms, median), gain (1 = right on average),
+and the estimate's lag.
+
+| Estimate | Error rms | Median | Gain | Lag |
+|---|---|---|---|---|
+| localiser, differenced over 5 ms | 0.84-0.85 | 0.59-0.68 | 1.0 | 2.5 ms |
+| localiser, 5 ms + 20 ms smoothing (the model's input now) | 0.44-0.48 | 0.35-0.40 | 1.0 | ~20 ms |
+| events, slope of event position against time, 20 ms | 0.29-0.44 | 0.18-0.34 | 0.69-0.87 | 7.5 ms |
+| events, local edge timing, 20 ms | 0.55-1.14, 11-13% of steps none | 0.36-0.86 | 1.22-1.45 | 7.5 ms |
+| events, sharpest image (contrast maximisation), 10 ms | 0.34-0.87 | 0.14-0.31 | 1.0 | 2.5 ms |
+| events, sharpest image, 20 ms | 0.17-0.36 | 0.08-0.17 | 1.0 | 7.5 ms |
+
+- The sharpest-image search (Gallego et al. 2018) is the only one both unbiased and clean: at
+  20 ms, 2.5-4x lower median error than the model's input now, at a third of its lag. At 10
+  ms it is as clean in the median but has occasional wrong picks. small_01 (the smaller,
+  slower swing) is the worst run for every event estimate.
+- The slope reads 13-31% too slow (slower parts in the window, likely the string); edge timing
+  reads 22-45% too fast and drops steps.
+- Not the cause: flicker (no 100 Hz line; far background ~0.4 events/px/s), the window's
+  jitter (a non-causal steadied centre changes nothing), the labels (100 ms apart, ~2.5 px
+  scatter: a speed floor of ~0.05-0.1). A 30 px window is worse for all: it clips the target.
+- Read as a cell population: one detector per candidate speed, each summing events along
+  its own path in space and time; the one where events pile up wins. That is close to
+  speed-tuned motion cells with delay lines (Paredes-Vallés et al. 2019) and to the
+  direction-selective detectors of D'Angelo et al. 2020 and Ezra Tsur & Rivlin-Etzion 2020.
+  How a spiking version reads out the winner is the next D7 question.
+- Ezra Tsur & Rivlin-Etzion 2020, read: Gabor-driven damped NEF oscillators give the motion's
+  *direction* (8 per cell) over 10-2000 px/s, not its speed; its tests are emulated gratings
+  and bars, and its 100 ms synapses are slow beside a 5 ms step. It shares the clock's
+  building block (a damped oscillator kept going by its drive), so a bank tuned to different
+  speeds is a possible speed reader; untested.
+- Prior work to place the paper against: a spiking (NEF) smooth-pursuit controller on a
+  pan-tilt camera, fed by frame-based optical flow (Rezai, Waterloo 2014, and its CDSR 2014
+  paper). A short search found no pursuit model fed by event-camera motion; a fuller search
+  is part of the reading.
 
 Decided:
 
@@ -202,6 +245,72 @@ Decided:
   - Set on the MCSoC development pendulum runs and a few simulated clips; frozen before any
     test-on run. Grids and chosen values go in the paper or its supplement, and the results
     table marks which situations were adjusted on.
+- **D7, how speed is read:** a hand-built bank of speed-tuned cells, one group per candidate
+  speed and direction, wired with delays so that events from a target moving at that speed
+  arrive together (the sharpest-image search as cells). Weights designed, not trained.
+- **D7, the bank's layout:** direction × speed, speeds log-spaced, 32 directions × 15 speeds,
+  50-1600 px/s (480 groups), as speed is coded in MT (Nover et al. 2005). The speed is read
+  off the population around the strongest group, as a peak fit (a parabola through it and its
+  two neighbours, in direction and in log speed; a decoder in Nengo), so it lands between
+  groups. 16 × 10 was measured first and lost the slow swing.
+- **D7, the detector:** pairs with a delay (correlators, as in Hassenstein & Reichardt 1956 and
+  Barlow & Levick 1965): a cell fires when a same-polarity event at a pixel coincides with one
+  4 px back along its direction, distance / speed earlier; opponent (the opposite direction's
+  count is taken off). Chosen over the moving sheet, which ties only on 1 px cells.
+- **D7, the window:** centred on the frozen localiser's position each 5 ms step (attention on
+  the target), radius 60 px, the events of the last 10 ms as the pairs' "now" side (the
+  partner side reaches back by each pair's delay, up to ~90 ms). A gaze-centred window (the
+  fovea) was set aside: the reaction alone lags ~150 px behind at pendulum speeds.
+- **D7, open next:** the spiking build (cells per pair, coincidence threshold, how many pairs
+  per group), and how the speed enters the loop (one visual delay late, as slip does).
+
+  The window, measured with the pairs (32 × 15, peak fit; `bank_speed.py <radius> 32 15
+  10,20,30`), median and rms of the speed error:
+
+  | Radius, events | small_01 | wide_02 | wide_break | Lag |
+  |---|---|---|---|---|
+  | 40 px, 10 ms | 0.26, 0.57 | 0.16, 0.39 | 0.11, 0.25 | 2.5 ms |
+  | 50 px, 10 ms | 0.24, 0.54 | 0.14, 0.28 | 0.12, 0.23 | 2.5 ms |
+  | 50 px, 20 ms | 0.25, 0.54 | 0.15, 0.30 | 0.11, 0.25 | 7.5 ms |
+  | 60 px, 10 ms | 0.23, 0.51 | 0.14, 0.26 | 0.11, 0.22 | 2.5 ms |
+  | 60 px, 30 ms | 0.25, 0.51 | 0.15, 0.28 | 0.12, 0.26 | 12.5 ms |
+
+  The time span barely matters: the pairs already reach back by their own delays, so 10 ms
+  is as good as 20-30 at the least lag. 40 px is worse (it clips the target); 60 px is a little
+  better than 50 (rms 0.51 against 0.54 on small_01) for 1.44x the pixels.
+
+  Measured in plain maths with the chosen bank (`scripts/cogsci/bank_speed.py 50`, 20 ms of
+  events, every other step of the three development pendulum runs). Two read-outs: the
+  activity-weighted average, and a peak fit (a parabola through the strongest group and its
+  two neighbours, in direction and in log speed), which is better for every detector. Speed
+  error as a fraction of the speed, median and rms:
+
+  | Detector (peak fit) | small_01 | wide_02 | wide_break | Gain |
+  |---|---|---|---|---|
+  | pairs with a delay (4 px, opponent) | 0.44, 0.58 | 0.16, 0.35 | 0.13, 0.32 | 1.04-1.06 |
+  | moving sheet, 4 px cells | 0.25, 0.45 | 0.17, 0.34 | 0.13, 0.29 | 0.95-1.00 |
+  | moving sheet, 1 px cells | 0.32, 0.46 | 0.18, 0.42 | 0.13, 0.40 | 0.99-1.02 |
+  | fine search (no bank, reference) | 0.18, 0.41 | 0.11, 0.20 | 0.08, 0.18 | 0.98-1.00 |
+  | model's input now (localiser + 20 ms smoothing, 20 ms lag) | 0.40, 0.48 | 0.37, 0.47 | 0.35, 0.44 | 1.0 |
+
+  The 16 × 10 bank gives up about half of the fine search's gain (activity is broad around
+  the peak, and 22.5° steps show). The sheet on 4 px cells is the best bank detector: 1.5-2.7x
+  lower median error than the model's input now, at a third of the lag. Pairs match it on the
+  wide swings but not on the smaller, slower one, read 4-6% fast, and their slowest detectors
+  need events up to ~90 ms old.
+
+  A finer bank, 32 directions × 15 speeds (`bank_speed.py 50 32 15`), peak fit, median and rms:
+
+  | Detector | small_01 | wide_02 | wide_break | Gain |
+  |---|---|---|---|---|
+  | pairs with a delay | 0.25, 0.54 | 0.15, 0.30 | 0.11, 0.25 | 1.01 |
+  | moving sheet, 1 px cells | 0.24, 0.44 | 0.16, 0.29 | 0.12, 0.30 | 0.98-1.01 |
+  | moving sheet, 4 px cells | 0.28, 0.45 | 0.19, 0.31 | 0.15, 0.26 | 0.95-1.00 |
+
+  The finer bank wins back about half of the lost gain. Pairs gain most (no longer fast,
+  small_01 0.44 → 0.25) and now equal the 1 px sheet; the 4 px sheet no longer improves (its
+  cells, not the bank, limit it). Best bank detectors: 1.6-3.2x lower median error than the
+  model's input now. Pairs have the larger rare errors on small_01 (rms 0.54).
 
 ## Phases
 
@@ -300,6 +409,10 @@ The model and the reaction alone, same eye, same input. Outputs to `runs/cogsci/
 | S7 | Unpredictable motion | sim (random path) | gain and lag against the reactive path alone |
 | S8 | Surprise | the six deviation runs | alarm latency, ms and fraction of a cycle; false alarms |
 
+Real against simulated: S2 and S5 are also run on a simulation of the real clip (same period,
+swing and change). The same answer on both is what lets the sim-only situations (S4, S6, S7)
+stand.
+
 **Done when** every kept situation has a human number, a model number and a reaction-alone number.
 
 ### 5. Skeleton — Dec 18 – Dec 23
@@ -360,3 +473,9 @@ this audience, not copied from MCSoC. Six pages, references extra:
   Looked at again once the clock runs in the loop.
 - Who attends Bilbao; the travel grant.
 - Whether any real recording has a clean stop (decides whether S4 is real or sim).
+- Reviewer question: why are some situations simulated, and what do they check? Answer: the
+  human experiments also move a dot by formula, and a clean stop, one odd cycle or a period
+  step on cue cannot be made with a real pendulum. The simulation goes through the same camera
+  model and frozen localiser, so the model's input is as noisy as from a recording, and the true
+  motion is known exactly. Where both exist, real and simulated runs agree (Runs). The last
+  part holds only once that check is run.

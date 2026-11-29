@@ -493,8 +493,14 @@ work can say why, and so the framing is not mistaken for ours.
 ### Ezra Tsur & Rivlin-Etzion, 2020 — "Neuromorphic implementation of motion detection using oscillation interference"
 - *Neurocomputing* 374:54–63.
 - **Why:** oscillators built as neuromorphic circuits; cited next to the adaptive-frequency
-  oscillator.
-- **Where:** paper §I (`tsur2020neuromorphic`).
+  oscillator. For CogSci (read in full, accepted manuscript from the Weizmann open-access
+  collection): events drive phase-shifted Gabor filters (V1-like) into damped NEF oscillators
+  (80 LIF neurons each, 100 ms recurrent synapses, λ = −8, r = 2π); a pattern moving the
+  preferred way keeps its oscillator going. Eight directions per motion-detector cell, summed as
+  direction vectors. Gives direction, not a calibrated speed: tuned to 200 px/s, it detects
+  direction from 10 to 2000 px/s (none at 5). Tested on emulated drifting gratings and bars
+  (5×5 grid of cells); ~25× slower than real time on a GPU. Latency not stated.
+- **Where:** paper §I (`tsur2020neuromorphic`); CogSci D7.
 
 ### Gallego et al., 2022 — "Event-based vision: A survey"
 - *IEEE TPAMI* 44(1):154–180.
@@ -655,3 +661,61 @@ Notes and how far each was read: `cogsci/materials/reading-pursuit.md`. Entries 
 - *Journal of Neuroscience* 34(11):3910–3923. Abstract read; title and pages to check.
 - **Why:** interval-tuned beta activity in the putamen, preferring ~800 ms.
 - **Where:** CogSci D3.
+
+## Motion from events — CogSci 2027, D7
+
+Abstracts or listings only, unless an entry says otherwise; each says how it was found.
+
+### Gallego, Rebecq & Scaramuzza, 2018 — "A Unifying Contrast Maximization Framework for Event Cameras, with Applications to Motion, Depth, and Optical Flow Estimation"
+- *CVPR 2018*, pp. 3867–3876; arXiv:1804.01306.
+- **Why:** the speed whose warp stacks the events into the sharpest image; the only event
+  estimate in D7's check that is both unbiased and cleaner than differenced positions.
+- **Where:** CogSci D7; `scripts/cogsci/event_speed.py` ("sharp").
+
+### Benosman, Clercq, Lagorce, Ieng & Bartolozzi, 2014 — "Event-Based Visual Flow"
+- *IEEE TNNLS* 25(2). Author list and pages to check.
+- **Why:** local plane fits to the latest-event times give an edge's speed; D7's "edges"
+  estimate, which reads too fast on the pendulum.
+- **Where:** CogSci D7; `scripts/cogsci/event_speed.py` ("edges").
+
+### Paredes-Vallés, Scheper & de Croon, 2019 — "Unsupervised Learning of a Hierarchical Spiking Neural Network for Optical Flow Estimation: From Events to Global Motion Perception"
+- *IEEE TPAMI*; arXiv:1807.10936. Code: github.com/tudelft/cuSNN.
+- **Why:** speed and direction selectivity learned by STDP from event-camera input, with
+  multi-delay synapses for local motion and a global-motion layer (MT-like). A route to a
+  spiking motion pathway.
+- **Where:** CogSci D7.
+
+### D'Angelo et al., 2020 — "Event-Based Eccentric Motion Detection Exploiting Time Difference Encoding"
+- *Frontiers in Neuroscience* 14:451. Author list to check.
+- **Why:** spiking elementary motion detectors on event-camera input (iCub), time-to-travel
+  coded as spike count.
+- **Where:** CogSci D7.
+
+### Rezai, 2014 — "A Neurocomputational Model of Smooth Pursuit Control to Interact with the Real World"
+- M.A.Sc. thesis, University of Waterloo (uwspace 10012/8224); a CDSR 2014 paper on the same
+  model (avestia.com CDSR2014 paper 65), author list to check.
+- **Why:** the nearest prior model: an abstract pursuit controller rebuilt in spiking neurons
+  (NEF), driving a pan-tilt camera from frame-based optical flow. The CogSci paper is placed
+  against it.
+- **Where:** CogSci D7 and Background.
+
+### Nover, Anderson & DeAngelis, 2005 — "A Logarithmic, Scale-Invariant Representation of Speed in Macaque Middle Temporal Area Accounts for Speed Discrimination Performance"
+- *Journal of Neuroscience* 25(43):10049–10060; PMID 16251454 (free on PMC). Abstract read;
+  pages to check.
+- **Why:** MT speed tuning is bell-shaped on log speed with preferences spread evenly in log
+  speed (501 neurons, three monkeys), so the motion pathway's bank is log-spaced in speed.
+- **Where:** CogSci D7 (the bank's layout).
+
+### Hassenstein & Reichardt, 1956 — the correlation motion detector
+- "Systemtheoretische Analyse der Zeit-, Reihenfolgen- und Vorzeichenauswertung bei der
+  Bewegungsperzeption des Rüsselkäfers Chlorophanus", *Zeitschrift für Naturforschung B*
+  11:513–524. From memory; to check.
+- **Why:** the classic detector D7 builds on: one input delayed and multiplied with a
+  neighbour's, opponent subtraction of the mirror pair.
+- **Where:** CogSci D7 (the detector).
+
+### Barlow & Levick, 1965 — "The mechanism of directionally selective units in rabbit's retina"
+- *Journal of Physiology* 178:477–504. From memory; to check.
+- **Why:** direction selectivity in the retina from a delayed interaction between neighbouring
+  inputs; the biological reading of D7's pairs.
+- **Where:** CogSci D7 (the detector).
