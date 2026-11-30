@@ -122,3 +122,40 @@ def test_the_memory_is_reset_before_each_run():
     m = TrueVelocity()
     first = follow(m, a_swing(), DT)
     assert np.array_equal(first.gaze, follow(m, a_swing(), DT).gaze)
+
+
+def bank_reading(t):
+    """A stand-in for the motion bank: the true velocity plus a mark that tells steps apart."""
+    return true_velocity(t) + np.column_stack([np.zeros_like(t), np.arange(len(t), dtype=float)])
+
+
+def test_with_a_speed_read_from_events_the_memory_sees_it_one_delay_late_and_unsmoothed():
+    m, swing = Silent(), a_swing()
+    speed = bank_reading(swing[:, 0])
+    follow(m, swing, DT, reaction_gain=2.0, speed=speed)
+    seen = np.array([v for _, v in m.seen])
+    assert np.isnan(seen[:D]).all()
+    assert np.array_equal(seen[D:], speed[:-D])
+
+
+def test_the_speed_read_from_events_leaves_the_reaction_and_positions_as_they_were():
+    swing = a_swing()
+    with_bank, without = TrueVelocity(), TrueVelocity()
+    a = follow(with_bank, swing, DT, speed=bank_reading(swing[:, 0]))
+    b = follow(without, swing, DT)
+    assert np.array_equal(a.gaze, b.gaze) and np.array_equal(a.reaction_velocity, b.reaction_velocity)
+    assert np.array_equal(np.array([p for p, _ in with_bank.seen]), np.array([p for p, _ in without.seen]),
+                          equal_nan=True)
+
+
+def test_a_hidden_target_hides_the_speed_read_from_events_too():
+    m, swing = Silent(), a_swing()
+    tr = follow(m, swing, DT, blank=(3.0, 4.0), speed=bank_reading(swing[:, 0]))
+    seen = np.array([v for _, v in m.seen])
+    late = (tr.t >= 3.1) & (tr.t < 4.1)
+    assert np.isnan(seen[late]).all() and np.isfinite(seen[(tr.t > 1.0) & ~late]).all()
+
+
+def test_the_speed_must_have_one_reading_per_step():
+    with pytest.raises(ValueError):
+        follow(Silent(), a_swing(), DT, speed=np.zeros((5, 2)))

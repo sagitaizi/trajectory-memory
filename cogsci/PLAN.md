@@ -80,7 +80,7 @@ checked by him. Nothing in the SNN is built before its question is settled.
 | D4 | What is spiking and what is computed directly. |
 | D5 | The surprise signal in velocity, and its threshold. |
 | D6 | Settings: which are adjusted, on what, and which runs set them. |
-| D7 | An event-based motion pathway beside the frozen localiser: the target's speed read from the events in a window at the localiser's position, fed to the map and the surprise score in place of differenced positions. How speed is read from events, the window, what is spiking. Decided below; not yet built. |
+| D7 | An event-based motion pathway beside the frozen localiser: the target's speed read from the events in a window at the localiser's position, fed to the map and the surprise score in place of differenced positions. How speed is read from events, the window, what is spiking. Decided below; built (Build). |
 
 D7's first step, before any design: a plain (non-spiking) speed-from-events estimate in the
 localiser's window on the development pendulum runs, scored against the labels as in
@@ -237,11 +237,10 @@ Decided:
     eye gain within the human spread at 4 s, and a lag under about 10 ms once the localiser's
     own lag (21-29 ms on slow swings, ~3 ms on real runs) is taken out. The data cannot tell
     them apart, so the published schedule stays (rechecked with the start-up rules below: eye
-    gain 1.00-1.01, lag 2-4 ms). k = 10 and no floor: the smallest k with no false alarm on the
-    steady development runs, over three neuron builds. It is set by one alarm on one build at
-    the last instant of the pushed run's steady part (cut 0.5 s before the marked push), where
-    the swing already grows; with that one, k = 6. One 4 s simulated swing is never quiet: the
-    localiser loses the target at its slow turnarounds.
+    gain 1.00-1.01, lag 2-4 ms; measured with the differenced input, not yet on the bank's
+    speed, see Open). k = 8 and no floor, with the motion bank's speed in (D7): the smallest k
+    with no false alarm on the steady development runs, over three neuron builds. small_01 and
+    wide_02 are quiet from k = 6; one build on wide_break raises one alarm at 6.
   - Set on the MCSoC development pendulum runs and a few simulated clips; frozen before any
     test-on run. Grids and chosen values go in the paper or its supplement, and the results
     table marks which situations were adjusted on.
@@ -468,6 +467,14 @@ In order, each one tested before the next:
       of the time; eye gain at most 1.24 in the first cycles. In cycles 4-6 of the 0.8 and 1.2 s
       swings the eye falls to 0.43-0.73: the clock is still a few percent fast, the memory
       leads by ~70 ms and the reaction pulls against it (Open).
+- [x] Motion bank (D7; `pursuit/bank.py`). The gated detectors are counted event by event (a
+      2 ms gate is finer than the 5 ms step). On the development pendulum runs it gives exactly
+      the gated line of the D7 table (`scripts/cogsci/check_bank.py`), at ~12 ms of CPU per 5 ms
+      step. The eye does not change what the bank reads, so each clip is read once
+      (`scripts/cogsci/bank_speeds.py`; `make_sims.py` saves `speed`) and `follow(speed=...)`
+      hands it to the memory one delay late. Alarm k re-set to 8 (D6). On wide_break all three
+      builds alarm at 13.35-13.36 s, 0.13 s after the marked break, with no alarm before it (the
+      differenced input: 13.38-13.45 s, and alarms 0.4 s before the break at k = 8).
 - [ ] Sagi checks D6.
 
 Code goes in `pursuit/`, tests in `tests/pursuit/`; `trajmem/` and `runs/paper/` stay as
@@ -545,6 +552,13 @@ this audience, not copied from MCSoC. Six pages, references extra:
 | Jan 11–22 | revision, submission | PCS accounts by Jan 8 |
 
 ## Open
+
+- The motion bank misreads the simulated 4 s swings: median speed error ~1.8x their speed,
+  nearly all of it vertical (real runs: 0.11-0.22x). Its detectors fire over a fan of
+  directions about the true one, the mark of long straight edges (the simulated bar and its
+  strings; the real brush has bristles). Not the simulator's event timing, and not the strings
+  alone (both checked). S2's adjust-on runs are simulated, so this decides their input, and the
+  map's learning-rate check is still to be redone on the bank's speed.
 
 - The handover dip in cycles 4-6 of fast clean sinusoids (see Build, start-up).
 

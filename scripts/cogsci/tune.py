@@ -6,6 +6,7 @@
 Map: the eye's gain and lag on the simulated 4 s swings against the human values, relative to
 the target as the localiser reports it (its own lag is measured and taken out). Alarm: no
 false alarm on the steady development runs and the same swings, over several neuron builds.
+The memory's input is the motion bank's speed (sims: make_sims.py; runs: bank_speeds.py).
 """
 import csv
 import itertools
@@ -16,6 +17,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bank_speeds import bank_speed  # noqa: E402
 from check_eye import DT, ROOT, RUNS, real_run  # noqa: E402
 from pursuit.clock import ClockMemory  # noqa: E402
 from pursuit.loop import follow  # noqa: E402
@@ -34,24 +36,26 @@ SEEDS = (1, 2, 3)
 
 def sim(name):
     z = np.load(OUT / "sims" / f"{name}.npz")
-    return z["txy"], np.gradient(z["true"], DT, axis=0), float(z["period_s"])
+    return z["txy"], np.gradient(z["true"], DT, axis=0), float(z["period_s"]), z["speed"]
 
 
 def steady_input(name):
-    """Positions of a steady run: a simulated swing, or a development run up to its break."""
+    """Positions and bank speed of a steady run: a simulated swing, or a development run up to its break."""
     if name in SIMS:
-        return sim(name)[0]
+        txy, _, _, speed = sim(name)
+        return txy, speed
     runs = {clip: (positions, start) for clip, positions, start in RUNS + [("wide_break", "wide_break", 0.0)]}
     positions, start = runs[name]
     txy = real_run(name, positions, start)[0]
     breaks = read_deviation_times(ROOT / "corpus/real/pendulum" / name)
-    return txy[txy[:, 0] < min(breaks) - start - 0.5] if breaks else txy
+    txy = txy[txy[:, 0] < min(breaks) - start - 0.5] if breaks else txy
+    return txy, bank_speed(name, txy[:, 0])
 
 
 def map_job(job):
     settings, name = job
-    txy, true, period_s = sim(name)
-    tr = follow(ClockMemory(DT, **settings), txy, DT)
+    txy, true, period_s, speed = sim(name)
+    tr = follow(ClockMemory(DT, **settings), txy, DT, speed=speed)
     ok = tr.t > SETTLED_S
     (gain, lag), (m_gain, m_lag), (l_gain, l_lag) = (
         gain_lag(tr.t[ok], v[ok], true[ok], period_s) for v in (tr.eye_velocity, tr.memory_velocity, tr.target_velocity))
@@ -63,8 +67,8 @@ def map_job(job):
 
 def alarm_job(job):
     settings, name, seed = job
-    txy = steady_input(name)
-    tr = follow(ClockMemory(DT, seed=seed, **settings), txy, DT)
+    txy, speed = steady_input(name)
+    tr = follow(ClockMemory(DT, seed=seed, **settings), txy, DT, speed=speed)
     t = tr.t - tr.t[0]
     speed = np.sqrt(np.nanmean(np.sum(tr.memory_velocity[t > 10] ** 2, 1)))
     return [{"clip": name, "seed": seed, "k": k, "floor": f, "false_alarms": len(alarms(t, tr.surprise, DT, k, f)),

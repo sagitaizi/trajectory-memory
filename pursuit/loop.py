@@ -36,28 +36,38 @@ class PursuitTrace:
 
 
 def follow(memory, txy, dt_s: float, delay_s: float = VISUAL_DELAY_S, reaction_gain: float = REACTION_GAIN,
-           smoothing_s: float = SMOOTHING_S, blank=None) -> PursuitTrace:
+           smoothing_s: float = SMOOTHING_S, blank=None, speed=None) -> PursuitTrace:
     """Follow the target positions `txy` (N rows of t, x, y, one per `dt_s`) with the eye.
-    `memory` None is the reaction alone. `blank` = (t0, t1) hides the target then."""
+    `memory` None is the reaction alone. `blank` = (t0, t1) hides the target then. `speed` (N, 2),
+    the target's velocity read from the events (the motion bank), is the memory's input in place
+    of slip + eye speed: one delay late, unsmoothed. The reaction keeps the slip."""
     txy = np.asarray(txy, dtype=float)
     seen = txy[:, 1:].copy()
+    if speed is not None:
+        speed = np.array(speed, dtype=float)
+        if speed.shape != seen.shape:
+            raise ValueError(f"speed has shape {speed.shape}; one reading per step needs {seen.shape}")
     if blank is not None:
-        seen[(txy[:, 0] >= blank[0]) & (txy[:, 0] < blank[1])] = np.nan
+        hidden = (txy[:, 0] >= blank[0]) & (txy[:, 0] < blank[1])
+        seen[hidden] = np.nan
+        if speed is not None:
+            speed[hidden] = np.nan
     if memory is not None:
         memory.reset()
     visible = seen[np.isfinite(seen).all(axis=1)]
     eye = Eye(dt_s, visible[0] if len(visible) else np.zeros(2))
-    late_retina, late_gaze = Delay(delay_s, dt_s), Delay(delay_s, dt_s)
+    late_retina, late_gaze, late_speed = Delay(delay_s, dt_s), Delay(delay_s, dt_s), Delay(delay_s, dt_s)
     slip_rate, gaze_rate = Rate(dt_s), Rate(dt_s)
     smooth, reaction = Smooth(dt_s, smoothing_s), Reaction(dt_s, reaction_gain)
     gaze, drives, reactions, surprise, period = [], [], [], [], []
-    for p in seen:
+    for i, p in enumerate(seen):
         gaze.append(eye.gaze)
         retina, gaze_copy = late_retina.step(p - eye.gaze), late_gaze.step(eye.gaze)
         slip, eye_copy = slip_rate.step(retina), gaze_rate.step(gaze_copy)
         drive = np.zeros(2)
         if memory is not None:
-            memory.observe(retina + gaze_copy, smooth.step(slip + eye_copy))
+            target_speed = smooth.step(slip + eye_copy) if speed is None else late_speed.step(speed[i])
+            memory.observe(retina + gaze_copy, target_speed)
             v = np.asarray(memory.velocity(delay_s), dtype=float)
             if np.isfinite(v).all():
                 drive = v

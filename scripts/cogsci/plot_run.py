@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bank_speeds import bank_speed  # noqa: E402
 from check_eye import DT, ROOT, real_run  # noqa: E402
 from pursuit.clock import ClockMemory  # noqa: E402
 from pursuit.loop import follow  # noqa: E402
@@ -32,7 +33,7 @@ def runs(clip, positions, start_s, blank=None):
     txy, velocity, period_s = real_run(clip, positions, start_s)
     t0 = txy[0, 0]
     gap = None if blank is None else (t0 + blank[0], t0 + blank[1])
-    with_clock = follow(ClockMemory(DT), txy, DT, blank=gap)
+    with_clock = follow(ClockMemory(DT), txy, DT, blank=gap, speed=bank_speed(clip, txy[:, 0]))
     alone = follow(None, txy, DT, blank=gap)
     t = with_clock.t - t0
     return t, np.atleast_2d(velocity(with_clock.t))[:, 0], with_clock, alone, period_s, t0

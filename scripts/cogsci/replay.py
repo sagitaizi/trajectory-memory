@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bank_speeds import bank_speed  # noqa: E402
 from check_eye import DT, ROOT, RUNS, real_run  # noqa: E402
 from pursuit.clock import ClockMemory  # noqa: E402
 from pursuit.loop import follow  # noqa: E402
@@ -60,7 +61,7 @@ class Replay:
         self.t0, self.name = txy[0, 0], name
         self.blank = None if blank is None else (self.t0 + blank[0], self.t0 + blank[1])
         self.memory = Drawn(DT, keep_every=max(1, int(round(1 / (fps * DT)))))
-        self.mine = follow(self.memory, txy, DT, blank=self.blank)
+        self.mine = follow(self.memory, txy, DT, blank=self.blank, speed=bank_speed(name, txy[:, 0]))
         self.alone = follow(None, txy, DT, blank=self.blank)
         rule = RatchetAlarm(k=ALARM_K, floor_px=0.0, dt_s=DT)
         self.flagged = np.array([rule.update(s, t - self.t0) for s, t in zip(self.mine.surprise, self.mine.t)])

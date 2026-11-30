@@ -3,7 +3,7 @@
     python scripts/cogsci/make_sims.py steady_4s_a steady_4s_b steady_4s_c
 
 Each writes runs/cogsci/sims/<name>.npz: `txy` (s, px) as the localiser saw it, `true` (px) at
-the same times, `period_s`. The target's looks are drawn from the sim ranges by seed.
+the same times, `speed` (px/s) as the motion bank read it from the events, `period_s`. The target's looks are drawn from the sim ranges by seed.
 """
 import sys
 import time
@@ -19,6 +19,7 @@ import _thesis_path  # noqa: E402,F401
 from make_sim_dataset import random_sim_cfg  # noqa: E402
 from trajmem.data import load_sim, sim_params  # noqa: E402
 from trajmem.experiment import make_localiser, positions  # noqa: E402
+from pursuit.bank import MotionBank  # noqa: E402
 from trajmem.trajectories import TrajectorySpec  # noqa: E402
 
 OUT = ROOT / "runs/cogsci/sims"
@@ -42,8 +43,9 @@ def make(name: str) -> None:
     txy = np.array(list(positions(clip, WINDOW_US, make_localiser("snn", LOCALISER))))
     true = np.atleast_2d(clip.gt(txy[:, 0])) * (w, h)
     txy[:, 1:] *= (w, h)
+    speed = MotionBank().per_step(clip.events, txy, WINDOW_US / 1e6)
     OUT.mkdir(parents=True, exist_ok=True)
-    np.savez(OUT / f"{name}.npz", txy=txy, true=true, period_s=period_s)
+    np.savez(OUT / f"{name}.npz", txy=txy, true=true, speed=speed, period_s=period_s)
     seen = np.isfinite(txy[:, 1])
     err = np.hypot(*(txy[seen, 1:] - true[seen]).T)
     print(f"{name}: {len(clip.events):,} events, unseen {1 - seen.mean():.1%}, localiser error median {np.median(err):.1f} px, "
