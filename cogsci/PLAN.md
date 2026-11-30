@@ -197,7 +197,7 @@ Decided:
   since the push makes the swing ripple within a cycle.
 - **D4, what is spiking:** the clock's oscillator and phase cells, and the map. Computed
   directly: the main direction of motion, the clock's rate update, choosing a clock, reading
-  the cells ahead by the delay, and the motion bank's peak fit (D7). The paper lists these and notes each could be built from
+  the cells ahead by the delay, and the motion bank's read-out (D7). The paper lists these and notes each could be built from
   neurons. The eye, the delay and the rebuilt velocity stand for body and early vision and are
   not neurons.
 - **D3, gaps and stops:** the clock is a damped oscillator that keeps its swing only while
@@ -233,14 +233,16 @@ Decided:
     and lag at one period, 4 s, in simulation; Brostek et al. 2017). *Test on:* S1, S2's other
     periods, S3-S8.
   - The score: closeness to the adjust-on human values, with no false alarms on steady runs.
-  - Result (`scripts/cogsci/tune.py`; to check): all 27 learning-rate schedules tried give an
-    eye gain within the human spread at 4 s, and a lag under about 10 ms once the localiser's
-    own lag (21-29 ms on slow swings, ~3 ms on real runs) is taken out. The data cannot tell
-    them apart, so the published schedule stays (rechecked with the start-up rules below: eye
-    gain 1.00-1.01, lag 2-4 ms; measured with the differenced input, not yet on the bank's
-    speed, see Open). k = 8 and no floor, with the motion bank's speed in (D7): the smallest k
-    with no false alarm on the steady development runs, over three neuron builds. small_01 and
-    wide_02 are quiet from k = 6; one build on wide_break raises one alarm at 6.
+  - Result (`scripts/cogsci/tune.py`, with the motion bank's speed in (D7); to check): 15 of
+    the 27 learning-rate schedules tried give an eye gain within the human spread at 4 s and a
+    lag within about 10 ms on all three simulated swings, once the localiser's own lag (21-29
+    ms) is taken out; most of the rest have the lowest end rate (0.01) and lag 30-115 ms on
+    some swings. The data cannot tell the 15 apart, so the published schedule stays (eye gain
+    0.97-1.00, lag -4 to -8 ms). k = 10 and no floor: the smallest k with no false alarm on the
+    steady development runs, over three neuron builds (small_01 and wide_02 need 10; wide_break
+    is quiet from 3). Two simulated swings are quiet from 8; the third never is: the bank's
+    few stray readings at turnarounds slower than 50 px/s trip the alarm once its bar has
+    tightened, after 30 s (Open).
   - Set on the MCSoC development pendulum runs and a few simulated clips; frozen before any
     test-on run. Grids and chosen values go in the paper or its supplement, and the results
     table marks which situations were adjusted on.
@@ -248,10 +250,8 @@ Decided:
   speed and direction, wired with delays so that events from a target moving at that speed
   arrive together (the sharpest-image search as cells). Weights designed, not trained.
 - **D7, the bank's layout:** direction × speed, speeds log-spaced, 16 directions × 15 speeds,
-  50-1600 px/s (240 groups), as speed is coded in MT (Nover et al. 2005). The speed is read
-  off the population around the strongest group, as a peak fit (a parabola through it and its
-  two neighbours, in direction and in log speed), so it lands between groups. 16 × 10 lost
-  the slow swing; 32 × 15 is no better than 16 × 15.
+  50-1600 px/s (240 groups), as speed is coded in MT (Nover et al. 2005). 16 × 10 lost the
+  slow swing; 32 × 15 is no better than 16 × 15 (both measured with a peak fit read-out).
 - **D7, the detector:** pairs with a delay (correlators, as in Hassenstein & Reichardt 1956 and
   Barlow & Levick 1965): a cell fires when a same-polarity event at a pixel coincides with one
   4 px back along its direction, distance / speed earlier; opponent (the opposite direction's
@@ -276,9 +276,44 @@ Decided:
   simulated eye moves), i.e. slip + the eye's own speed. The reaction keeps the slip from
   localiser positions: summed, it gives back the position error, so the gaze cannot drift. The
   alarm's k is re-set by the agreed rule on the new input.
-- **D7, the read-out:** computed directly. Neurons up to the group counts; the peak fit is
-  listed with D4's computed parts (could be built from neurons, e.g. winner-take-all and a
-  small population for the fit).
+- **D7, the read-out:** the slowest velocity the firing groups agree on (Claude's call, with
+  Sagi's leave to apply a clear winner; to check). In the 60 px window the pendulum target is
+  mostly two long straight edges, and a straight edge fixes only the motion across it (the
+  aperture problem): every direction within 90° of the edge's normal fires, each at normal
+  speed / cos(angle). So 1 / speed is linear in the direction's unit vector; fitted over the
+  directions that reach 30% of the strongest, weighted by their counts, it gives the normal
+  velocity, capped at the slowest of their speeds; nothing unless two directions fire. This is
+  the slow-speed prior of Weiss, Simoncelli & Adelson (2002), and like early human pursuit of a
+  tilted line (Masson & Stone 2002; MT: Pack & Born 2001) it follows the motion across an
+  edge; it lacks the later correction from line ends. A pendulum moves across its own length,
+  so there the normal velocity is the true one. Computed directly, listed with D4's parts.
+
+  It replaces a peak fit (a parabola through the strongest group and its neighbours), which
+  picks an arbitrary point along a straight edge's ridge: on the simulated swings the bar has
+  no texture events and no ends in the window, and the peak fit read mostly vertical speeds
+  for a sideways swing. Median and rms speed error over the speed (`scripts/cogsci/
+  bank_readouts.py`; simulated: first 8 s of the three 4 s swings; real: development runs,
+  every second step), and synthetic compact targets (the test suite's disks and ringed disks,
+  one event per pixel per edge, 50-1300 px/s; measured in a scratch harness):
+
+  | Read-out | sim a | sim b | sim c | small_01 | wide_02 | wide_break | compact |
+  |---|---|---|---|---|---|---|---|
+  | peak fit | 1.87, 3.33 | 1.92, 3.11 | 2.41, 3.21 | 0.22, 0.48 | 0.15, 0.36 | 0.11, 0.29 | 0.12, 0.66 |
+  | slowest agreed | 0.05, 0.07 | 0.04, 0.08 | 0.06, 0.14 | 0.19, 0.21 | 0.12, 0.13 | 0.08, 0.10 | 0.16, 0.34 |
+
+  It reads 90-93% of the simulated steps (none at turnarounds slower than the bank's 50 px/s,
+  where the peak fit read stray fast groups) and all real ones. Gain 0.98-1.02 on the pendulum
+  (peak fit 1.02-1.09); 0.81 on compact targets, the cost of preferring the slowest reading.
+  Also tried and dropped: weighting the counts by a fixed slow prior (rms 0.5-0.7 on the
+  simulated swings at best, and poor on real runs once strong), the centre of the fan of directions, switching between the two read-outs by
+  support (the switch misfires), keeping only an unbroken fan (fewer simulated steps read).
+  The fan cut (0.3-0.5) and the weighting hardly matter.
+
+  The detector's gate, measured with this read-out (median, rms): 1 ms is worse on compact
+  targets (0.24, 0.44); 3 ms is a little better there (0.13, 0.23) and the same elsewhere; 4 ms
+  has larger misses on the simulated swings (rms 0.12-0.23). The pendulum numbers do not move
+  (0.18-0.19, 0.21-0.22 / 0.11-0.12, 0.13-0.15 / 0.08-0.09, 0.10), so the gate stays at 2 ms
+  unless compact targets come in.
 - **D7, the layout:** 16 directions × 15 speeds (50-1600 px/s), gated detectors on sites every
   4 px in the 60 px window: 709 sites × 480 neurons ≈ 340k, against ~40k in the whole MCSoC
   pipeline (one Loihi chip). The paper says it can be smaller at a cost in accuracy (sites
@@ -472,9 +507,11 @@ In order, each one tested before the next:
       the gated line of the D7 table (`scripts/cogsci/check_bank.py`), at ~12 ms of CPU per 5 ms
       step. The eye does not change what the bank reads, so each clip is read once
       (`scripts/cogsci/bank_speeds.py`; `make_sims.py` saves `speed`) and `follow(speed=...)`
-      hands it to the memory one delay late. Alarm k re-set to 8 (D6). On wide_break all three
-      builds alarm at 13.35-13.36 s, 0.13 s after the marked break, with no alarm before it (the
-      differenced input: 13.38-13.45 s, and alarms 0.4 s before the break at k = 8).
+      hands it to the memory one delay late. Read-out: the slowest velocity the firing groups
+      agree on (D7). Bank error on the full simulated swings: median 0.04-0.06, rms 0.11-0.23 of
+      their speed, 91-94% of steps read. Alarm k re-set to 10 (D6). On wide_break all three
+      builds alarm at 13.37-13.48 s, 0.15-0.26 s after the marked break, none before it and one
+      after it on one build.
 - [ ] Sagi checks D6.
 
 Code goes in `pursuit/`, tests in `tests/pursuit/`; `trajmem/` and `runs/paper/` stay as
@@ -553,12 +590,15 @@ this audience, not copied from MCSoC. Six pages, references extra:
 
 ## Open
 
-- The motion bank misreads the simulated 4 s swings: median speed error ~1.8x their speed,
-  nearly all of it vertical (real runs: 0.11-0.22x). Its detectors fire over a fan of
-  directions about the true one, the mark of long straight edges (the simulated bar and its
-  strings; the real brush has bristles). Not the simulator's event timing, and not the strings
-  alone (both checked). S2's adjust-on runs are simulated, so this decides their input, and the
-  map's learning-rate check is still to be redone on the bank's speed.
+- D7's read-out (the slowest velocity the firing groups agree on) is Claude's, applied with
+  Sagi's leave; Sagi checks it. Options measured, not applied: a 3 ms gate (better on compact
+  targets only); reading nothing when the strongest group has fewer than 10 spikes (removes
+  nearly all stray readings at turnarounds, so the third simulated swing might go quiet; reads
+  88-90% of simulated steps, 96-97% of real ones; every clip re-read and k re-set).
+- S7 (random path) moves the simulated bar along itself too. A 60 px window on a bar shows only
+  the motion across it, so the bank reads that part (as early human pursuit of a tilted line
+  does); the eye's memory would learn the wrong path. S7 needs a target with ends or texture in
+  the window, or the reading accepted as part of the model.
 
 - The handover dip in cycles 4-6 of fast clean sinusoids (see Build, start-up).
 

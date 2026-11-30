@@ -719,3 +719,26 @@ Abstracts or listings only, unless an entry says otherwise; each says how it was
 - **Why:** direction selectivity in the retina from a delayed interaction between neighbouring
   inputs; the biological reading of D7's pairs.
 - **Where:** CogSci D7 (the detector).
+
+### Weiss, Simoncelli & Adelson, 2002 — "Motion illusions as optimal percepts"
+- *Nature Neuroscience* 5(6):598–604. doi:10.1038/nn858. Abstract and search summaries read;
+  text to read.
+- **Why:** a single straight edge fixes only the motion across it (the aperture problem); an
+  ideal observer with a prior for slow speeds reads the slowest velocity consistent with what
+  is seen, and accounts for many human motion illusions. D7's read-out takes the slowest
+  velocity the firing groups agree on.
+- **Where:** CogSci D7 (the read-out).
+
+### Masson & Stone, 2002 — "From following edges to pursuing objects"
+- *Journal of Neurophysiology* 88:2869–2873. Known from citing reviews (Montagnini et al. 2007);
+  text to read.
+- **Why:** pursuit of a tilted line first follows the motion across the edge and only later the
+  object's own motion, as 2D features come in (~100–200 ms). The model's read-out has the first
+  half of this, not the correction.
+- **Where:** CogSci D7 (the read-out); possibly the Discussion.
+
+### Pack & Born, 2001 — "Temporal dynamics of a neural solution to the aperture problem in visual area MT of macaque brain"
+- *Nature* 409(6823):1040–1042. doi:10.1038/35059085. Known from citing reviews; text to read.
+- **Why:** MT cells first signal the motion across a bar's edges, then within ~60 ms its true
+  direction; the neural side of Masson & Stone.
+- **Where:** CogSci D7 (the read-out).

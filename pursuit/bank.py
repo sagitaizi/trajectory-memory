@@ -1,5 +1,6 @@
 """The motion bank (D7): gated pair detectors read the target's speed from the events in a window
-on the localiser's position, one group per direction and speed, read out by a peak fit.
+on the localiser's position, one group per direction and speed, read out as the slowest velocity
+the firing groups agree on.
 
 A detector's partner pixel lies `PAIR_PX` back along its direction; the partner's event, delayed
 by distance / speed, opens a gate `GATE_MS` wide, and only an event at the detector's own pixel
@@ -14,6 +15,7 @@ import torch
 N_DIRECTIONS, N_SPEEDS, SPEED_RANGE = 16, 15, (50.0, 1600.0)
 PAIR_PX, SITE_PX, RADIUS_PX = 4, 4, 60
 NOW_MS, GATE_MS, MIN_EVENTS = 10.0, 2.0, 50
+FAN = 0.3
 
 
 def _vertex(lo, mid, hi) -> float:
@@ -21,17 +23,34 @@ def _vertex(lo, mid, hi) -> float:
     return 0.0 if curve >= 0 else float(np.clip(0.5 * (lo - hi) / curve, -0.5, 0.5))
 
 
-def read_peak(a, directions, speeds) -> np.ndarray:
-    """Group activity (directions x speeds) -> velocity: a parabola through the strongest group
-    and its two neighbours, along direction and along log speed. NaN when nothing stands out."""
+def _peak_speed(row, speeds) -> float:
+    """A parabola in log speed through a direction's strongest group and its two neighbours."""
+    j = int(np.argmax(row))
+    shift = _vertex(row[j - 1], row[j], row[j + 1]) if 0 < j < len(row) - 1 else 0.0
+    return float(speeds[j] * np.exp(shift * np.log(speeds[1] / speeds[0])))
+
+
+def read_normal(a, directions, speeds, fan: float = FAN) -> np.ndarray:
+    """Group activity (directions x speeds) -> the slowest velocity the firing groups agree on.
+
+    A straight edge fires every direction within 90 degrees of its normal, each at normal speed /
+    cos(angle to the normal), so 1 / speed is linear in the direction's unit vector: fitted over
+    the directions reaching `fan` of the strongest (weighted by their counts), it gives the normal
+    velocity, capped at the slowest of their speeds. NaN unless two directions fire."""
     a = np.asarray(a, dtype=float)
-    if not np.isfinite(a).all() or a.max() <= np.median(a):
+    if not np.isfinite(a).all() or a.max() <= 0:
         return np.full(2, np.nan)
-    k, j = np.unravel_index(np.argmax(a), a.shape)
-    nd, ns = a.shape
-    th = directions[k] + _vertex(a[(k - 1) % nd, j], a[k, j], a[(k + 1) % nd, j]) * (2 * np.pi / nd)
-    shift = _vertex(a[k, j - 1], a[k, j], a[k, j + 1]) if 0 < j < ns - 1 else 0.0
-    return speeds[j] * np.exp(shift * np.log(speeds[1] / speeds[0])) * np.array([np.cos(th), np.sin(th)])
+    w = a.max(1)
+    ks = np.flatnonzero(w >= fan * w.max())
+    if len(ks) < 2:
+        return np.full(2, np.nan)
+    s = np.array([_peak_speed(a[k], speeds) for k in ks])
+    unit = np.stack([np.cos(directions[ks]), np.sin(directions[ks])], 1)
+    m, *_ = np.linalg.lstsq(unit * w[ks, None], w[ks] / s, rcond=None)
+    if not m @ m > 0:
+        return np.full(2, np.nan)
+    v = m / (m @ m)
+    return v * min(1.0, s.min() / np.hypot(*v))
 
 
 class MotionBank:
@@ -100,7 +119,7 @@ class MotionBank:
         if near.sum() < self.min_events:
             return np.full(2, np.nan)
         t = e["timestamp"][near].astype(np.int64) - end_us
-        return read_peak(self.counts(ex[near], ey[near], t, e["polarity"][near]), self.directions, self.speeds)
+        return read_normal(self.counts(ex[near], ey[near], t, e["polarity"][near]), self.directions, self.speeds)
 
     def per_step(self, events, txy, dt_s: float, offset_s: float = 0.0) -> np.ndarray:
         """(N, 2) one reading per localiser step (rows of t, x, y; t the step's centre), from the
