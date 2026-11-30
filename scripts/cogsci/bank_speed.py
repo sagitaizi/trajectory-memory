@@ -83,9 +83,10 @@ def sheet_activity(x, y, t_ms, p, size, cell_px):
     return np.sum(h.astype(float) ** 2, 1).reshape(len(DIRECTIONS), len(SPEEDS))
 
 
-def pair_activity(x, y, t_ms, p, size, windows_ms=None):
+def pair_activity(x, y, t_ms, p, size, windows_ms=None, spacing=1):
     """Opponent pair counts (directions x speeds) for the events of the last `window_ms`; one
-    array per window if `windows_ms` is a sequence."""
+    array per window if `windows_ms` is a sequence. Detectors sit only on a grid `spacing` px
+    apart, centred on the window."""
     many = windows_ms is not None
     windows_ms = tuple(windows_ms) if many else (WINDOW_MS,)
     hist = history_ms(max(windows_ms))
@@ -106,7 +107,8 @@ def pair_activity(x, y, t_ms, p, size, windows_ms=None):
                 out[k, j] = near[pk, np.minimum(tk + d, hist - 1), pyk, pxk].sum()
         return out
 
-    acts = [look(1, tb < w) - look(-1, tb < w) for w in windows_ms]
+    site = ((x - size // 2) % spacing == 0) & ((y - size // 2) % spacing == 0)
+    acts = [look(1, (tb < w) & site) - look(-1, (tb < w) & site) for w in windows_ms]
     return acts if many else acts[0]
 
 

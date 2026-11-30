@@ -80,7 +80,7 @@ checked by him. Nothing in the SNN is built before its question is settled.
 | D4 | What is spiking and what is computed directly. |
 | D5 | The surprise signal in velocity, and its threshold. |
 | D6 | Settings: which are adjusted, on what, and which runs set them. |
-| D7 | An event-based motion pathway beside the frozen localiser: the target's speed read from the events in a window at the localiser's position, fed to the reaction, the map and the surprise score in place of differenced positions. How speed is read from events, the window, what is spiking. Open. |
+| D7 | An event-based motion pathway beside the frozen localiser: the target's speed read from the events in a window at the localiser's position, fed to the map and the surprise score in place of differenced positions. How speed is read from events, the window, what is spiking. Decided below; not yet built. |
 
 D7's first step, before any design: a plain (non-spiking) speed-from-events estimate in the
 localiser's window on the development pendulum runs, scored against the labels as in
@@ -197,7 +197,7 @@ Decided:
   since the push makes the swing ripple within a cycle.
 - **D4, what is spiking:** the clock's oscillator and phase cells, and the map. Computed
   directly: the main direction of motion, the clock's rate update, choosing a clock, reading
-  the cells ahead by the delay. The paper lists these and notes each could be built from
+  the cells ahead by the delay, and the motion bank's peak fit (D7). The paper lists these and notes each could be built from
   neurons. The eye, the delay and the rebuilt velocity stand for body and early vision and are
   not neurons.
 - **D3, gaps and stops:** the clock is a damped oscillator that keeps its swing only while
@@ -248,11 +248,11 @@ Decided:
 - **D7, how speed is read:** a hand-built bank of speed-tuned cells, one group per candidate
   speed and direction, wired with delays so that events from a target moving at that speed
   arrive together (the sharpest-image search as cells). Weights designed, not trained.
-- **D7, the bank's layout:** direction × speed, speeds log-spaced, 32 directions × 15 speeds,
-  50-1600 px/s (480 groups), as speed is coded in MT (Nover et al. 2005). The speed is read
+- **D7, the bank's layout:** direction × speed, speeds log-spaced, 16 directions × 15 speeds,
+  50-1600 px/s (240 groups), as speed is coded in MT (Nover et al. 2005). The speed is read
   off the population around the strongest group, as a peak fit (a parabola through it and its
-  two neighbours, in direction and in log speed; a decoder in Nengo), so it lands between
-  groups. 16 × 10 was measured first and lost the slow swing.
+  two neighbours, in direction and in log speed), so it lands between groups. 16 × 10 lost
+  the slow swing; 32 × 15 is no better than 16 × 15.
 - **D7, the detector:** pairs with a delay (correlators, as in Hassenstein & Reichardt 1956 and
   Barlow & Levick 1965): a cell fires when a same-polarity event at a pixel coincides with one
   4 px back along its direction, distance / speed earlier; opponent (the opposite direction's
@@ -261,8 +261,88 @@ Decided:
   the target), radius 60 px, the events of the last 10 ms as the pairs' "now" side (the
   partner side reaches back by each pair's delay, up to ~90 ms). A gaze-centred window (the
   fovea) was set aside: the reaction alone lags ~150 px behind at pendulum speeds.
-- **D7, open next:** the spiking build (cells per pair, coincidence threshold, how many pairs
-  per group), and how the speed enters the loop (one visual delay late, as slip does).
+- **D7, what is spiking:** the pair detectors. Each pair is one LIF neuron with two hand-set
+  inputs (the event at its pixel, and the partner pixel's event after the pair's delay) that
+  fires only when both arrive together; a group is the count of its neurons' spikes. Stepped
+  in plain PyTorch like the clock, with a neuron fast enough for a ~1 ms coincidence (Nengo's
+  20 ms LIF is too slow); Nengo builds nothing here. Checked against the plain-maths table.
+- **D7, the detector neuron:** gated. The partner pixel's event, delayed, opens a 2 ms window
+  centred on distance / speed; only the neuron's own pixel's event inside it fires the neuron,
+  so a burst at one pixel cannot fire it alone. Chosen after the summing LIF (each input ~60%
+  of the threshold, 2.5 ms leak) matched the plain counts with one detector per pixel but fell
+  behind them on a sparse grid, even with uneven inputs (measurements below).
+- **D7, where the speed goes:** the memory only. The map learns from the bank's speed and the
+  surprise score compares against it, one visual delay late and without the 20 ms smoothing.
+  The bank reads the target's speed in the world (the recorded camera is still while the
+  simulated eye moves), i.e. slip + the eye's own speed. The reaction keeps the slip from
+  localiser positions: summed, it gives back the position error, so the gaze cannot drift. The
+  alarm's k is re-set by the agreed rule on the new input.
+- **D7, the read-out:** computed directly. Neurons up to the group counts; the peak fit is
+  listed with D4's computed parts (could be built from neurons, e.g. winner-take-all and a
+  small population for the fit).
+- **D7, the layout:** 16 directions × 15 speeds (50-1600 px/s), gated detectors on sites every
+  4 px in the 60 px window: 709 sites × 480 neurons ≈ 340k, against ~40k in the whole MCSoC
+  pipeline (one Loihi chip). The paper says it can be smaller at a cost in accuracy (sites
+  every 8 px: 85k, with worse large errors on the slow swing). Fewer sites drop events;
+  pooling pixels into one neuron, or a summing LIF, lose the timing (measurements below).
+
+  Sites on a grid (`scripts/cogsci/grid_speed.py 60 10`, plain pair counts, 32 × 15, peak
+  fit), median and rms of the speed error:
+
+  | Sites every | Neurons | small_01 | wide_02 | wide_break |
+  |---|---|---|---|---|
+  | 1 px | 10.8M | 0.23, 0.51 | 0.14, 0.26 | 0.11, 0.23 |
+  | 4 px | 681k | 0.25, 0.56 | 0.16, 0.36 | 0.13, 0.27 |
+  | 8 px | 170k | 0.30, 0.70 | 0.19, 0.50 | 0.16, 0.39 |
+  | 12 px | 78k | 0.43, 0.89 | 0.42, 0.79 | 0.28, 0.63 |
+  | 16 px | 43k | 0.57, 1.07 | 0.37, 0.77 | 0.28, 0.74 |
+  | model's input now | – | 0.40, 0.48 | 0.37, 0.47 | 0.35, 0.44 |
+
+  At MCSoC scale the bank is no better than the input now: a sparse grid drops the events
+  that miss its sites. 4 px keeps most of the gain at 1/16 of the neurons.
+
+  The summing LIF against the plain counts (`scripts/cogsci/lif_pairs.py 60 10 0.6 2.5`, every
+  pixel): small_01 median 0.18 against 0.23, rms 0.34 against 0.51; wide_02 0.16, 0.26 against
+  0.14, 0.26; wide_break 0.15, 0.24 against 0.11, 0.22 (gain 1.06). 20-24% of its spikes are real pairs, the rest bursts at one pixel.
+
+  Pooling instead (one neuron per 2 × 2 or 4 × 4 block, `lif_pairs.py 60 10 0.6 2.5 4
+  32x15@1/2,32x15@1/4`)
+  fails: gain 0.13-0.36, rms 0.73-0.94, 12-19% real pairs. Events from different pixels of a
+  block coincide whatever the speed, so the neuron loses its timing.
+
+  Sites on a grid with a smaller bank, plain counts against the summing LIF (`lif_pairs.py 60
+  10 0.6 2.5 2 32x15@4,24x12@4,16x15@4,32x15@8`), median and rms:
+
+  | Layout | Neurons | small_01 | wide_02 | wide_break |
+  |---|---|---|---|---|
+  | 32 × 15, 4 px, plain | 681k | 0.25, 0.56 | 0.16, 0.36 | 0.13, 0.27 |
+  | 32 × 15, 4 px, LIF | 681k | 0.29, 0.54 | 0.25, 0.49 | 0.23, 0.45 |
+  | 24 × 12, 4 px, plain | 408k | 0.23, 0.48 | 0.20, 0.41 | 0.14, 0.29 |
+  | 24 × 12, 4 px, LIF | 408k | 0.29, 0.54 | 0.25, 0.49 | 0.25, 0.48 |
+  | 16 × 15, 4 px, plain | 340k | 0.23, 0.52 | 0.15, 0.39 | 0.11, 0.26 |
+  | 16 × 15, 4 px, LIF | 340k | 0.31, 0.59 | 0.27, 0.54 | 0.24, 0.51 |
+  | 32 × 15, 8 px, LIF | 170k | 0.54, 0.97 | 0.40, 0.72 | 0.37, 0.71 |
+
+  A smaller bank costs little (16 × 15 is as good as 32 × 15 in plain counts). On a sparse
+  grid the summing LIF falls behind the plain counts, to rms no better than the input now:
+  76-83% of its spikes are bursts, and with fewer sites they no longer average out.
+
+  Uneven inputs, so that two partner events cannot fire it (16 × 15, 4 px): own 0.65 / partner
+  0.45, 5 ms gives 0.28, 0.55 / 0.22, 0.46 / 0.19, 0.42; own 0.7 / partner 0.35, 6.5 ms gives
+  0.26, 0.60 / 0.20, 0.72 / 0.16, 0.53. Better than even inputs, still short of the plain
+  counts, so the detector becomes the gated neuron (decided).
+
+  The gated neuron, 2 ms window (`lif_pairs.py 60 10 0.6 gate2 2 16x15@4,32x15@4,16x15@8`),
+  median and rms; every spike is a real pair:
+
+  | Layout | Neurons | small_01 | wide_02 | wide_break |
+  |---|---|---|---|---|
+  | 16 × 15, 4 px | 340k | 0.22, 0.48 | 0.15, 0.36 | 0.11, 0.29 |
+  | 32 × 15, 4 px | 681k | 0.22, 0.49 | 0.17, 0.39 | 0.14, 0.34 |
+  | 16 × 15, 8 px | 85k | 0.27, 0.61 | 0.18, 0.46 | 0.13, 0.38 |
+  | model's input now | – | 0.40, 0.48 | 0.37, 0.47 | 0.35, 0.44 |
+
+  It matches the plain counts. 16 × 15 is as good as 32 × 15.
 
   The window, measured with the pairs (32 × 15, peak fit; `bank_speed.py <radius> 32 15
   10,20,30`), median and rms of the speed error:
