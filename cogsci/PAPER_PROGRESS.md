@@ -10,7 +10,7 @@ Statuses as in the root `PAPER_PROGRESS.md`: **blocked** → **writable** → **
 | 1 | Introduction | blocked | question sign-off |
 | 2 | Background | blocked | reading |
 | 3 | Model | blocked | build |
-| 4 | Method | blocked | situations fixed (S1–S8) |
+| 4 | Method | blocked | situations fixed (S1–S7) |
 | 5 | Results | blocked | runs |
 | 6 | Discussion | blocked | results |
 | — | AI-use statement | writable | — |

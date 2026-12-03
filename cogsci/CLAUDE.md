@@ -13,7 +13,7 @@ The question and the match-or-miss rule: `cogsci/materials/question.md`.
 
 | Path | For |
 |---|---|
-| `cogsci/PLAN.md` | Phases, design questions D1–D6, situations S1–S8, calendar. |
+| `cogsci/PLAN.md` | Phases, design questions D1–D6, situations S1–S7, calendar. |
 | `cogsci/PAPER_PROGRESS.md` | Section status of the CogSci paper. |
 | `cogsci/materials/` | The question, reading notes, the table of human numbers. |
 | `cogsci/paper/` | The manuscript, in the CogSci template. |

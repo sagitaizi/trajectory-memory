@@ -108,7 +108,6 @@ CC BY (Zenodo 8099040). Other ramp studies give 60% (Becker & Fuchs, unverified)
 | S5, S6 | Barnes & Asselman 1991 | old timing kept after a period change; next movement follows the preceding sequence | abstract |
 | S7 | Soechting et al. 2010 | 6 people, sums of sines from 0.22 Hz: gain 0.8-0.9 at the lowest frequency, ~0.5 at 3 Hz; lag grows to ~180° at 3.33 Hz | text, tables not |
 | Delay | Brostek et al. 2017 | pursuit onset 141 ± 15 ms | text |
-| S8 | none yet | | |
 
 Sinusoid against Brostek et al. needs a 4 s period (0.25 Hz), so S2's adjust-on run is simulated.
 

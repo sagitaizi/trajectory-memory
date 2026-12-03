@@ -23,7 +23,6 @@ with the motion, and what to do at each point of the rhythm is learned.
 | S5 | **Rhythm changes.** Adaptation over a few cycles (pursuit; tapping, Repp 2005). | Cycles to adapt. |
 | S6 | **One odd cycle.** Does the next cycle copy it? | How much of it carries over. |
 | S7 | **Unpredictable motion.** No prediction; lag is the delay. | Gain and lag against the reactive path alone. |
-| S8 | **Surprise.** A broken pattern is flagged within ~100–250 ms (mismatch responses). | Alarm latency, ms and fraction of a cycle. |
 
 Expected (to check, not assumed): after a change of rhythm the clock adapts gradually (S5),
 and one odd cycle is mostly smoothed away (S6).
