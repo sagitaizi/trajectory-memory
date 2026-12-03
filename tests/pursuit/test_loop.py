@@ -41,9 +41,6 @@ class TrueVelocity:
         t_seen = self.n * DT - VISUAL_DELAY_S
         return true_velocity(t_seen + (ahead_s if self.reads_ahead else 0.0))
 
-    def surprise(self):
-        return float(self.n)
-
     def period(self):
         return PERIOD
 
@@ -111,11 +108,9 @@ def test_a_memory_with_nothing_to_say_leaves_the_eye_to_the_reaction():
     assert np.allclose(follow(Silent(), a_swing(), DT).gaze, follow(None, a_swing(), DT).gaze)
 
 
-def test_the_trace_keeps_the_memory_surprise_and_period():
-    tr = follow(TrueVelocity(), a_swing(), DT)
-    assert np.array_equal(tr.surprise, np.arange(1, len(tr.t) + 1)) and (tr.period == PERIOD).all()
-    alone = follow(None, a_swing(), DT)
-    assert np.isnan(alone.surprise).all() and np.isnan(alone.period).all()
+def test_the_trace_keeps_the_memory_period():
+    assert (follow(TrueVelocity(), a_swing(), DT).period == PERIOD).all()
+    assert np.isnan(follow(None, a_swing(), DT).period).all()
 
 
 def test_the_memory_is_reset_before_each_run():

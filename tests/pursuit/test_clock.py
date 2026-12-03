@@ -10,12 +10,9 @@ CENTRE, SWING = np.array([320.0, 240.0]), np.array([200.0, 30.0])
 CLOCKS = (1.3, 2.0)
 
 
-def swing_txy(period_s=1.2, duration_s=14.0, change=None):
-    """`change` = (t, factor): the rate is multiplied by factor at t."""
+def swing_txy(period_s=1.2, duration_s=14.0):
     t = np.arange(0, duration_s, DT) + DT / 2
     rate = np.full_like(t, 2 * np.pi / period_s)
-    if change is not None:
-        rate[t >= change[0]] *= change[1]
     return np.column_stack([t, CENTRE + np.outer(np.sin(np.cumsum(rate) * DT), SWING)])
 
 
@@ -40,17 +37,10 @@ def test_it_says_nothing_before_it_has_seen_the_target():
     assert np.isnan(m.velocity(0.1)).all()
 
 
-def test_it_chooses_a_clock_from_the_start_but_judges_nothing_until_it_has_settled():
+def test_it_chooses_a_clock_from_the_start():
     m = a_clock()
     follow(m, swing_txy(duration_s=0.5), DT)
-    assert np.isfinite(m.period()) and np.isnan(m.surprise())
-
-
-def test_it_saves_the_slow_copy_three_cycles_after_it_first_moves_the_eye():
-    tr = follow(ClockMemory(DT), swing_txy(duration_s=10.0), DT)
-    first = np.flatnonzero(np.any(tr.memory_velocity != 0, axis=1))[0]
-    saved = np.flatnonzero(np.isfinite(tr.surprise))[0]
-    assert tr.t[saved] - tr.t[first] >= 3 * tr.period[saved] - DT
+    assert np.isfinite(m.period())
 
 
 def test_once_it_moves_the_eye_on_a_steady_swing_it_keeps_doing_so():
@@ -127,18 +117,6 @@ def test_it_learns_nothing_while_the_target_is_hidden():
     for _ in range(50):
         m.observe(np.full(2, np.nan), np.full(2, np.nan))
     assert (m.map == before).all()
-
-
-def test_surprise_is_low_on_a_steady_motion_and_rises_when_the_rhythm_changes():
-    tr = follow(a_clock(), swing_txy(duration_s=20.0, change=(16.0, 1.5)), DT)
-    steady, after = tr.surprise[(tr.t > 13) & (tr.t < 16)], tr.surprise[(tr.t > 16.3) & (tr.t < 17.5)]
-    assert np.isnan(tr.surprise[tr.t < 3 * 1.2]).all() and np.median(after) > 3 * np.median(steady)
-
-
-def test_surprise_stays_finite_over_a_gap():
-    m = a_clock()
-    follow(m, swing_txy(), DT, blank=(11.0, 12.0))
-    assert m.slow is not None and np.isfinite(m.surprise())
 
 
 def test_the_same_run_twice_is_the_same():

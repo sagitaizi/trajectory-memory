@@ -24,17 +24,13 @@ from .oscillator import PERIODS_S, TWO_PI, OscillatorBank
 
 
 class ClockMemory:
-    """PursuitMemory. `map` (clocks, 2, cells) is learned by PES; `slow` is the slowly updated
-    copy surprise is judged against, None until the map has settled."""
+    """PursuitMemory. `map` (clocks, 2, cells) is learned by PES."""
 
     def __init__(self, dt_s: float, periods_s=PERIODS_S, damping_cycles: float | None = 1.0, n_clock: int = 3000,
                  n_ring: int = 400, eta: float = 0.02, eta_start: float = 0.3, eta_tau_s: float = 2.0,
-                 score_tau_s: float = 0.2, slow_tau_s: float = 30.0,
-                 time_limit_s: float = 12.0, lag_s: float = 0.0, check_ahead_s: float = VISUAL_DELAY_S,
-                 check_tau_s: float = 1.0, seed: int = 1):
-        self.dt_s, self.time_limit_s = dt_s, time_limit_s
+                 lag_s: float = 0.0, check_ahead_s: float = VISUAL_DELAY_S, check_tau_s: float = 1.0, seed: int = 1):
+        self.dt_s = dt_s
         self.eta, self.eta_start, self.eta_tau_s = eta, eta_start, eta_tau_s
-        self.score_alpha, self.slow_tau_s = min(1.0, dt_s / score_tau_s), slow_tau_s
         self.lag_s = lag_s                              # lags in the chain other than the visual delay
         self.check_ahead_s, self.check_steps = check_ahead_s, max(1, int(round(check_ahead_s / dt_s)))
         self.check_alpha = min(1.0, dt_s / check_tau_s)
@@ -45,17 +41,15 @@ class ClockMemory:
 
     def reset(self) -> None:
         B = len(self.clocks.periods_s)
-        self.t, self.learned_s, self.slow_age_s = 0.0, 0.0, 0.0
+        self.learned_s = 0.0
         self.clocks.reset()
         self.axis, self.ring_state = _Axis(self.dt_s), self.ring.init_state(B)
-        self.map, self.slow = torch.zeros(B, 2, self.n_ring), None
-        self.score = np.full(B, np.nan)
-        self.best, self.t_chosen, self.err_history = None, None, []
+        self.map = torch.zeros(B, 2, self.n_ring)
+        self.best = None
         self.predicted, self.held = np.full(B, np.nan), np.nan
         self.made = deque()                             # (each clock's read-ahead, velocity seen) per step
 
     def observe(self, position, velocity) -> None:
-        self.t += self.dt_s
         self.clocks.step(self.axis.drive(np.asarray(position, dtype=float)))
         swing = torch.tensor(self.clocks.swing, dtype=torch.float32)
         phase = torch.tensor(self.clocks.phase, dtype=torch.float32)
@@ -84,37 +78,16 @@ class ClockMemory:
         eta = max(self.eta, self.eta_start * np.exp(-self.learned_s / self.eta_tau_s))
         self.map += eta * (err / power)[:, :, None] * cells[:, None, :]
         self.learned_s += self.dt_s
-        if self.slow is not None:
-            self.slow_age_s += self.dt_s
-            self.slow += self.dt_s / min(self.slow_tau_s, max(1.0, self.slow_age_s)) * (self.map - self.slow)
-            self.score = self._smoothed(self.score, target - torch.einsum("bcn,bn->bc", self.slow, cells))
 
-    def _smoothed(self, level, err, alpha=None) -> np.ndarray:
+    @staticmethod
+    def _smoothed(level, err, alpha) -> np.ndarray:
         e = err.norm(dim=1).numpy()
-        return np.where(np.isnan(level), e, level + (self.score_alpha if alpha is None else alpha) * (e - level))
+        return np.where(np.isnan(level), e, level + alpha * (e - level))
 
     def _choose(self) -> None:
-        """The clock that reads ahead best; the slow copy of every map is saved once it has settled."""
-        if not np.isfinite(self.predicted).any():
-            return
-        self.best = int(np.nanargmin(self.predicted))
-        if self.slow is not None:
-            return
-        if self.t_chosen is None and self._predicts():
-            self.t_chosen = self.t
-        if self.t_chosen is not None and self._settled():
-            self.slow = self.map.clone()
-
-    def _settled(self) -> bool:
-        """At least three cycles since the memory first moved the eye and its error no longer falling,
-        or the time limit."""
-        lap, since = self.period(), self.t - self.t_chosen
-        if since < 3.0 * lap:
-            return False
-        if since >= min(6.0 * lap, self.time_limit_s):
-            return True
-        self.err_history = [(t, e) for t, e in self.err_history + [(self.t, self.predicted[self.best])] if t >= self.t - lap]
-        return len(self.err_history) > 1 and self.err_history[-1][1] > 0.9 * self.err_history[0][1]
+        """The clock that reads ahead best."""
+        if np.isfinite(self.predicted).any():
+            self.best = int(np.nanargmin(self.predicted))
 
     def velocity(self, ahead_s: float) -> np.ndarray:
         if not self._predicts():
@@ -134,10 +107,6 @@ class ClockMemory:
         with torch.no_grad():
             tuning = lif_rates(unit @ w.scaled_encoders.T + w.bias)
             return swing[:, None] * torch.einsum("bcn,bn->bc", self.map, tuning / 100.0).numpy()
-
-    def surprise(self) -> float:
-        """How far the velocity is from what the slow copy expected, smoothed; NaN until it is saved."""
-        return np.nan if self.best is None else float(self.score[self.best])
 
     def period(self) -> float:
         return np.nan if self.best is None else float(TWO_PI / self.clocks.omega[self.best])

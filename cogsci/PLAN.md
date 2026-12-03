@@ -61,15 +61,13 @@ camera → localiser (unchanged) → target position p
   velocity at each phase, learned by PES from the rebuilt target velocity, paired with the
   clock's present phase (D3). The oscillator is
   damped, and the output is scaled by its swing (D3, gaps).
-- **Surprise signal:** the target velocity far from what a slow copy of the map expects (D5).
-  A side output: it moves nothing in the eye, and no situation scores it.
 - **Loop:** `pursuit/loop.py`, modelled on `trajmem.experiment.evaluate_clip` (which stays
   the MCSoC loop). It already has what the hidden-target test needs: `blank=(t0, t1)` hides the
   position for a stretch of time.
 
 ## Design questions
 
-D1-D4 decided together, one at a time; D5 and D6 are Claude's calls at Sagi's request,
+D1-D5 decided together, one at a time; D6 is Claude's call at Sagi's request,
 checked by him. Nothing in the SNN is built before its question is settled.
 
 | # | Question |
@@ -80,7 +78,7 @@ checked by him. Nothing in the SNN is built before its question is settled.
 | D4 | What is spiking and what is computed directly. |
 | D5 | The surprise signal in velocity, and its threshold. |
 | D6 | Settings: which are adjusted, on what, and which runs set them. |
-| D7 | An event-based motion pathway beside the frozen localiser: the target's speed read from the events in a window at the localiser's position, fed to the map and the surprise score in place of differenced positions. How speed is read from events, the window, what is spiking. Decided below; built (Build). |
+| D7 | An event-based motion pathway beside the frozen localiser: the target's speed read from the events in a window at the localiser's position, fed to the map in place of differenced positions. How speed is read from events, the window, what is spiking. Decided below; built (Build). |
 
 D7's first step, before any design: a plain (non-spiking) speed-from-events estimate in the
 localiser's window on the development pendulum runs, scored against the labels as in
@@ -171,21 +169,13 @@ Decided:
 - **D3, which MCSoC parts stay:** kept: six clocks started 0.8-7 s apart (a small bank of
   oscillators, as in neural resonance models; interval-tuned cells in SMA/putamen, Merchant
   et al.; to verify), fast learning at the start (values under D6), the start kick.
-  Dropped: the outlier gate (it would fake overshoot and late alarms when the target stops
+  Dropped: the outlier gate (it would fake overshoot when the target stops
   or breaks), the map stretching (back only if the pendulum's shrinking swing needs it),
-  the short-term correction term (the reaction does it). The slow copy is decided in D5.
+  the short-term correction term (the reaction does it), and the slow copy (D5).
 - **D3, picking a clock:** the clock whose map predicts best (`elect` other than
   `zero_crossings` in `SpikingPhaseMap`), like the most resonant oscillator in a bank. The
   MCSoC rule, timing the period from crossings, is interval timing, a
-  different account. Its lock-on speed and accuracy are checked in the build: when the slow
-  copy is saved, the best-fit clock sits at 0.87-0.88x the period on two of seven development
-  runs (the MCSoC rule: 0.91 and 0.95x on the same two).
-- **D3, saving the slow copy:** the clock's own settle rule (at least three cycles on the
-  chosen clock and its error no longer falling, or the time limit), without the crossing-timed
-  period the MCSoC clock also waits for (`_settled` in `trajmem/snn_phasemap.py`). With
-  best-fit clocks, dropping it changes nothing on six of seven development runs; on the
-  seventh (a loop) the slow copy is saved at 8 s instead of at the 20 s limit. Rechecked in
-  the eye loop.
+  different account. Its lock-on is checked in the build (clock memory, start-up).
 - **D3, the damped clock in spiking cells:** the target's drive pushes the oscillator along one
   axis and the swing decays by itself (a forced damped oscillator, as in Large's models), so
   the push (its strength is set by the damping) also sets how strongly the phase follows. At
@@ -212,21 +202,14 @@ Decided:
   velocity in a gap is one ratio over the window against the eye's own velocity at the same
   points of the cycle before, not point by point (velocity passes zero at turnarounds). The
   damping departs from the MCSoC clock; its lock-on is rechecked in the build.
-- **D5, the surprise signal** (Claude's call, checked by Sagi): the memory keeps a slow copy
-  of its map, as the MCSoC memory does, consolidating once the map has settled. The score is
-  how far the rebuilt target velocity is from what the slow copy expected, smoothed over 0.2
-  s as in MCSoC. The slow copy matters because the map itself re-learns within a few cycles
-  and would absorb the surprise; it matches the slowly updated memory trace that mismatch
-  responses are compared against. Slip was set aside as the score: it mixes in the reaction,
-  which hides the memory's own error.
-- **D5, no alarm** (decided with Sagi): the paper has no alarm and no surprise situation (S8
-  dropped). The score moves nothing in the eye, no eye-movement number for noticing a broken
-  pattern was found (mismatch responses are brain-wave measures), and the eye's response to a
-  broken pattern is tested in S4 and S5. The score stays in the model, named in the Discussion
-  as a prediction to test with people.
+- **D5, no surprise signal** (decided with Sagi): the model has no surprise score, no slow
+  copy of the map and no alarm, and the paper no surprise situation (S8 dropped). They would
+  move nothing in the eye, no eye-movement number for noticing a broken pattern was found
+  (mismatch responses are brain-wave measures), and the eye's response to a broken pattern is
+  tested in S4 and S5.
 - **D6, settings** (Claude's call, checked by Sagi):
   - Fixed: the eye's delay, response and reaction strength (D1), the 20 ms velocity smoothing
-    (D2), the score smoothing (D5), the clock's damping (one cycle; D3, gaps) and cells (D3),
+    (D2), the clock's damping (one cycle; D3, gaps) and cells (D3),
     its rate constant and period range as published in MCSoC.
   - Adjusted: the map's learning-rate schedule (start rate, end rate, how fast it falls).
   - Human data in two parts, split before any run. *Adjust on:* steady following (S2, gain
@@ -266,8 +249,8 @@ Decided:
   so a burst at one pixel cannot fire it alone. Chosen after the summing LIF (each input ~60%
   of the threshold, 2.5 ms leak) matched the plain counts with one detector per pixel but fell
   behind them on a sparse grid, even with uneven inputs (measurements below).
-- **D7, where the speed goes:** the memory only. The map learns from the bank's speed and the
-  surprise score compares against it, one visual delay late and without the 20 ms smoothing.
+- **D7, where the speed goes:** the memory only. The map learns from the bank's speed, one visual delay
+  late and without the 20 ms smoothing.
   The bank reads the target's speed in the world (the recorded camera is still while the
   simulated eye moves), i.e. slip + the eye's own speed. The reaction keeps the slip from
   localiser positions: summed, it gives back the position error, so the gaze cannot drift.
@@ -487,14 +470,11 @@ In order, each one tested before the next:
       0.98-0.99x the period; memory gain 0.97-1.01, lag 2-8 ms; eye gain 1.01-1.03
       (`scripts/cogsci/check_clock.py`). The velocity smoothing (+17 ms) and the map's own lead
       cancel, so nothing is added to the read-ahead.
-- [x] Surprise signal (D5), NaN until the slow copy is saved (3.4-4.2 s on these runs).
 - [x] Settings (D6).
 - [x] Start-up, decided with Sagi (D3). No 3 s wait (it would have set S1's answer). Each clock
       is judged by how well its read-ahead one visual delay earlier matches what then arrives,
-      averaged over 1 s; the best is chosen, also after the slow copy is saved, and it moves the
-      eye only while it beats assuming the target kept its speed. The slow copy is saved three
-      cycles after the memory first moves the eye (with the settle rule's other conditions).
-      Steady runs: on 100% of the time, gain and lag unchanged. Clean sinusoids: the memory
+      averaged over 1 s; the best is chosen every step, and it moves the eye only while it
+      beats assuming the target kept its speed. Steady runs: on 100% of the time, gain and lag unchanged. Clean sinusoids: the memory
       comes in at cycle 1.5 (0.8 s), 1.9 (1.2 s), 2.3 (2 s), 3.3 (4 s) and is then on 75-100%
       of the time; eye gain at most 1.24 in the first cycles. In cycles 4-6 of the 0.8 and 1.2 s
       swings the eye falls to 0.43-0.73: the clock is still a few percent fast, the memory
@@ -527,7 +507,7 @@ The model and the reaction alone, same eye, same input. Outputs to `runs/cogsci/
 | S6 | One odd cycle | sim | how much of it shows up in the next cycle |
 | S7 | Unpredictable motion | sim (random path) | gain and lag against the reactive path alone; also apart on stretches where the bar moves along itself and across it (the aperture problem, D7) |
 
-S8 (surprise) is dropped (D5, no alarm).
+S8 (surprise) is dropped (D5).
 
 Real against simulated: S2 and S5 are also run on a simulation of the real clip (same period,
 swing and change). The same answer on both is what lets the sim-only situations (S4, S6, S7)

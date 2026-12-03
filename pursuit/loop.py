@@ -15,7 +15,6 @@ class PursuitMemory(Protocol):
     def reset(self) -> None: ...
     def observe(self, position, velocity) -> None: ...   # the rebuilt target, one delay old; NaN = unseen
     def velocity(self, ahead_s: float): ...              # eye velocity for `ahead_s` after what was last seen; NaN = none yet
-    def surprise(self) -> float: ...                     # how far what was last seen is from what was expected; NaN = no expectation yet
     def period(self) -> float: ...                       # the remembered period, s; NaN = none yet
 
 
@@ -29,7 +28,6 @@ class PursuitTrace:
     eye_velocity: np.ndarray       # (N, 2) = memory + reaction
     memory_velocity: np.ndarray    # (N, 2)
     reaction_velocity: np.ndarray  # (N, 2)
-    surprise: np.ndarray           # (N,) the memory's; NaN = none
     period: np.ndarray             # (N,) the memory's, s; NaN = none
     delay_s: float
     blank: tuple | None = None     # (t0, t1) where the target was hidden
@@ -59,7 +57,7 @@ def follow(memory, txy, dt_s: float, delay_s: float = VISUAL_DELAY_S, reaction_g
     late_retina, late_gaze, late_speed = Delay(delay_s, dt_s), Delay(delay_s, dt_s), Delay(delay_s, dt_s)
     slip_rate, gaze_rate = Rate(dt_s), Rate(dt_s)
     smooth, reaction = Smooth(dt_s, smoothing_s), Reaction(dt_s, reaction_gain)
-    gaze, drives, reactions, surprise, period = [], [], [], [], []
+    gaze, drives, reactions, period = [], [], [], []
     for i, p in enumerate(seen):
         gaze.append(eye.gaze)
         retina, gaze_copy = late_retina.step(p - eye.gaze), late_gaze.step(eye.gaze)
@@ -71,7 +69,6 @@ def follow(memory, txy, dt_s: float, delay_s: float = VISUAL_DELAY_S, reaction_g
             v = np.asarray(memory.velocity(delay_s), dtype=float)
             if np.isfinite(v).all():
                 drive = v
-        surprise.append(np.nan if memory is None else memory.surprise())
         period.append(np.nan if memory is None else memory.period())
         react = reaction.step(slip)
         eye.step(drive + react)
@@ -81,5 +78,4 @@ def follow(memory, txy, dt_s: float, delay_s: float = VISUAL_DELAY_S, reaction_g
     velocity = drives + reactions
     return PursuitTrace(t=txy[:, 0], target=txy[:, 1:], target_velocity=np.gradient(txy[:, 1:], dt_s, axis=0),
                         gaze=np.array(gaze), eye_velocity=velocity, memory_velocity=drives,
-                        reaction_velocity=reactions, surprise=np.array(surprise, dtype=float),
-                        period=np.array(period, dtype=float), delay_s=delay_s, blank=blank)
+                        reaction_velocity=reactions, period=np.array(period, dtype=float), delay_s=delay_s, blank=blank)

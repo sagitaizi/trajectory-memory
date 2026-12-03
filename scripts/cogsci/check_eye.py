@@ -35,9 +35,6 @@ class TrueVelocity:
     def velocity(self, ahead_s):
         return self.true_velocity(self.n * DT - self.delay_s + ahead_s)
 
-    def surprise(self):
-        return np.nan
-
     def period(self):
         return np.nan
 

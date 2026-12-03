@@ -1,5 +1,5 @@
 """Replay a development pendulum run with the simulated eye drawn on the events: the reaction
-alone beside the eye with the clock memory, its remembered path and its deviation alarm.
+alone beside the eye with the clock memory and its remembered path.
 
     python scripts/cogsci/replay.py small_01 --live                  # window: space, ,/. step, q quit
     python scripts/cogsci/replay.py small_01 --blank 15 17.4         # hide the target then (s from start)
@@ -16,11 +16,9 @@ from bank_speeds import bank_speed  # noqa: E402
 from check_eye import DT, ROOT, RUNS, real_run  # noqa: E402
 from pursuit.clock import ClockMemory  # noqa: E402
 from pursuit.loop import follow  # noqa: E402
-from pursuit.measures import ALARM_K  # noqa: E402
 from scripts.bench import play_clip, render_clip  # noqa: E402
 from scripts.mark_anchors import accumulate  # noqa: E402
 from scripts.replay_gt import _window_events, open_clip, to_pixels, trail_points  # noqa: E402
-from trajmem.metrics import RatchetAlarm  # noqa: E402
 
 CLIPS = {clip: (positions, start) for clip, positions, start in RUNS + [("wide_break", "wide_break", 0.0)]}
 OUT = ROOT / "runs/cogsci/replay"
@@ -63,8 +61,6 @@ class Replay:
         self.memory = Drawn(DT, keep_every=max(1, int(round(1 / (fps * DT)))))
         self.mine = follow(self.memory, txy, DT, blank=self.blank, speed=bank_speed(name, txy[:, 0]))
         self.alone = follow(None, txy, DT, blank=self.blank)
-        rule = RatchetAlarm(k=ALARM_K, floor_px=0.0, dt_s=DT)
-        self.flagged = np.array([rule.update(s, t - self.t0) for s, t in zip(self.mine.surprise, self.mine.t)])
         self.path_steps = np.array(sorted(self.memory.paths))
 
     def frame(self, t_clip, note=""):
@@ -112,16 +108,11 @@ class Replay:
         if k is not None:
             pts = np.round(self.memory.paths[k]).astype(np.int32).reshape(-1, 1, 2)
             cv2.polylines(view, [pts], False, PATH, 1, cv2.LINE_AA)
-        period, surprise = self.mine.period[i], self.mine.surprise[i]
-        hud = ("choosing a clock" if not np.isfinite(period) else f"period {period:.2f} s") + \
-              ("   surprise: not yet" if not np.isfinite(surprise) else f"   surprise {surprise:5.0f} px/s")
+        period = self.mine.period[i]
+        hud = "choosing a clock" if not np.isfinite(period) else f"period {period:.2f} s"
         cv2.putText(view, hud, (8, view.shape[0] - 32), cv2.FONT_HERSHEY_SIMPLEX, 0.5, PATH, 1, cv2.LINE_AA)
         cv2.putText(view, "orange-yellow line: the path the memory expects next", (8, view.shape[0] - 12),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.42, PATH, 1, cv2.LINE_AA)
-        if self.flagged[i]:
-            cv2.rectangle(view, (2, 2), (view.shape[1] - 3, view.shape[0] - 3), (0, 0, 255), 4)
-            cv2.putText(view, "DEVIATION", (view.shape[1] // 2 - 80, 100), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 255), 2,
-                        cv2.LINE_AA)
 
 
 def main():

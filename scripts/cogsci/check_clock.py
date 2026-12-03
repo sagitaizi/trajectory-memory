@@ -21,25 +21,20 @@ def report(name, txy, velocity, period_s, memory, until=np.inf):
     ok = (since > SETTLE_S) & (tr.t < until)
     true = np.atleast_2d(velocity(tr.t))
     ratio = tr.period / period_s
-    has = np.flatnonzero(np.isfinite(tr.surprise))
-    slow_at = since[has[0]] if len(has) else np.nan
     first = since[np.isfinite(ratio)][0] if np.isfinite(ratio).any() else np.nan
     near = np.abs(ratio - 1) > 0.1
     near[~np.isfinite(ratio)] = True
     locked = since[near & (tr.t < until)].max() if (near & (tr.t < until)).any() else 0.0
-    cells = [f"{name:10s} {period_s:5.2f} {first:5.1f} {locked:6.1f} {np.nanmedian(ratio[ok]):6.3f} {slow_at:6.1f}"]
+    cells = [f"{name:10s} {period_s:5.2f} {first:5.1f} {locked:6.1f} {np.nanmedian(ratio[ok]):6.3f}"]
     for v in (tr.memory_velocity, tr.eye_velocity):
         g, lag = gain_lag(tr.t[ok], v[ok], true[ok], period_s)
         rms = np.sqrt(np.mean(np.sum((v[ok] - true[ok]) ** 2, 1)) / np.mean(np.sum(true[ok] ** 2, 1)))
         cells.append(f"{g:5.2f} {lag * 1e3:6.0f} {rms:5.2f}")
-    s = tr.surprise[(since > max(SETTLE_S, slow_at + 1.0)) & (tr.t < until)]
-    speed = np.sqrt(np.mean(np.sum(true[ok] ** 2, 1)))
-    cells.append(f"{np.median(s) / speed:5.2f} {s.max() / speed:5.2f}" if len(s) else "    -     -")
     print(" | ".join(cells), flush=True)
 
 
 if __name__ == "__main__":
-    print(f"{'run':10s} {'T s':>5s} {'first':>5s} {'locked':>6s} {'T/true':>6s} {'slow@':>6s} | memory: gain, lag ms, err/v | eye: gain, lag ms, err/v | surprise/speed: median, max")
+    print(f"{'run':10s} {'T s':>5s} {'first':>5s} {'locked':>6s} {'T/true':>6s} | memory: gain, lag ms, err/v | eye: gain, lag ms, err/v")
     m = ClockMemory(DT)
     for clip, positions, start in RUNS + [("wide_break", "wide_break", 0.0)]:
         txy, velocity, period = real_run(clip, positions, start)

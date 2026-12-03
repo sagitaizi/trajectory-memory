@@ -17,7 +17,6 @@ from bank_speeds import bank_speed  # noqa: E402
 from check_eye import DT, ROOT, real_run  # noqa: E402
 from pursuit.clock import ClockMemory  # noqa: E402
 from pursuit.loop import follow  # noqa: E402
-from pursuit.measures import alarms  # noqa: E402
 from trajmem.data import read_deviation_times  # noqa: E402
 
 OUT = ROOT / "runs/cogsci/plots"
@@ -74,22 +73,12 @@ def gap_figure():
 def break_figure():
     t, target, with_clock, alone, period_s, t0 = runs("wide_break", "wide_break", 0.0)
     pushed = min(read_deviation_times(ROOT / "corpus/real/pendulum/wide_break")) - t0
-    raised = alarms(t, with_clock.surprise, DT)
-    fig, (a, b) = plt.subplots(2, 1, figsize=(8, 6), sharex=True, constrained_layout=True)
+    fig, a = plt.subplots(figsize=(8, 3.4), constrained_layout=True)
     speeds(a, t, target, with_clock, alone, (8, 20))
     a.set_title("The pendulum is pushed off its swing", loc="left", color=INK)
-    a.legend(loc="upper center", bbox_to_anchor=(0.5, 1.28), ncol=3, frameon=False)
-    b.plot(t, with_clock.surprise, color=CLOCK, lw=1.5)
-    b.set_ylabel("surprise (px/s)")
-    b.grid(axis="y", color=GRID, lw=0.8)
-    for x in raised:
-        b.axvline(x, color=INK, lw=1.0)
-    first = raised[0] - pushed if raised else None
-    when = "no alarm" if first is None else f"first {abs(first):.2f} s {'before' if first < 0 else 'after'} the marked push"
-    b.set_title(f"Surprise, with alarms (solid lines): {when}", loc="left", color=INK)
-    b.set_xlabel("time from the start of the run (s)")
-    for ax in (a, b):
-        ax.axvline(pushed, color=MUTED, lw=1.0, ls=(0, (3, 2)))
+    a.legend(loc="upper center", bbox_to_anchor=(0.5, 1.32), ncol=3, frameon=False)
+    a.set_xlabel("time from the start of the run (s)")
+    a.axvline(pushed, color=MUTED, lw=1.0, ls=(0, (3, 2)))
     a.text(pushed, 0.97, " push", transform=a.get_xaxis_transform(), va="top", color=MUTED)
     return fig
 
