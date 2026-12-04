@@ -168,10 +168,13 @@ Decided:
   tracking in the same check.
 - **D3, which MCSoC parts stay:** kept: six clocks started 0.8-7 s apart (a small bank of
   oscillators, as in neural resonance models; interval-tuned cells in SMA/putamen, Merchant
-  et al.; to verify), fast learning at the start (values under D6), the start kick.
+  et al.; to verify), fast learning at the start (values under D6).
   Dropped: the outlier gate (it would fake overshoot when the target stops
   or breaks), the map stretching (back only if the pendulum's shrinking swing needs it),
-  the short-term correction term (the reaction does it), and the slow copy (D5).
+  the short-term correction term (the reaction does it), the slow copy (D5), and the start
+  kick (decided with Sagi): it started every clock off the beat, and the rate's wobble while
+  it fell into step made the eye dip in cycles 4-6 of fast swings. The damped clock is
+  started by the target alone; the undamped MCSoC clock keeps its kick.
 - **D3, picking a clock:** the clock whose map predicts best (`elect` other than
   `zero_crossings` in `SpikingPhaseMap`), like the most resonant oscillator in a bank. The
   MCSoC rule, timing the period from crossings, is interval timing, a
@@ -201,7 +204,11 @@ Decided:
   at eight evenly spaced points of the cycle; the average and each start are reported. Eye
   velocity in a gap is one ratio over the window against the eye's own velocity at the same
   points of the cycle before, not point by point (velocity passes zero at turnarounds). The
-  damping departs from the MCSoC clock; its lock-on is rechecked in the build.
+  damping departs from the MCSoC clock; its lock-on is rechecked in the build. In a gap
+  there is no slip, so the reaction keeps the speed it had. With the clock memory in the
+  loop that is small: 1.5-2.1% of peak speed (median over 8 starts), at most 8.4%, on the
+  steady development pendulum runs. The reaction alone glides on at 48-52% (at most 76%),
+  which is the baseline's own behaviour in S3.
 - **D5, no surprise signal** (decided with Sagi): the model has no surprise score, no slow
   copy of the map and no alarm, and the paper no surprise situation (S8 dropped). They would
   move nothing in the eye, no eye-movement number for noticing a broken pattern was found
@@ -218,10 +225,10 @@ Decided:
   - The score: closeness to the adjust-on human values.
   - Result (`scripts/cogsci/tune.py`, with the motion bank's speed in (D7); to check): 15 of
     the 27 learning-rate schedules tried give an eye gain within the human spread at 4 s and a
-    lag within about 10 ms on all three simulated swings, once the localiser's own lag (21-29
-    ms) is taken out; most of the rest have the lowest end rate (0.01) and lag 30-115 ms on
+    lag within 15 ms on all three simulated swings, once the localiser's own lag (21-29
+    ms) is taken out; most of the rest have the lowest end rate (0.01) and lag 20-85 ms on
     some swings. The data cannot tell the 15 apart, so the published schedule stays (eye gain
-    0.97-1.00, lag -4 to -8 ms).
+    0.97-0.99, lag -1 to -7 ms).
   - Set on the MCSoC development pendulum runs and a few simulated clips; frozen before any
     test-on run. Grids and chosen values go in the paper or its supplement, and the results
     table marks which situations were adjusted on.
@@ -467,7 +474,7 @@ In order, each one tested before the next:
       clean (error 0.14-0.18x the speed on the development pendulum runs, against ~1x going in),
       so the positions-in fallback is not needed.
 - [x] Clock memory (D3). On the three steady development pendulum runs the clock sits at
-      0.98-0.99x the period; memory gain 0.97-1.01, lag 2-8 ms; eye gain 1.01-1.03
+      0.98-0.99x the period; memory gain 0.97-1.01, lag 1-6 ms; eye gain 1.00-1.02
       (`scripts/cogsci/check_clock.py`). The velocity smoothing (+17 ms) and the map's own lead
       cancel, so nothing is added to the read-ahead.
 - [x] Settings (D6).
@@ -475,10 +482,14 @@ In order, each one tested before the next:
       is judged by how well its read-ahead one visual delay earlier matches what then arrives,
       averaged over 1 s; the best is chosen every step, and it moves the eye only while it
       beats assuming the target kept its speed. Steady runs: on 100% of the time, gain and lag unchanged. Clean sinusoids: the memory
-      comes in at cycle 1.5 (0.8 s), 1.9 (1.2 s), 2.3 (2 s), 3.3 (4 s) and is then on 75-100%
-      of the time; eye gain at most 1.24 in the first cycles. In cycles 4-6 of the 0.8 and 1.2 s
-      swings the eye falls to 0.43-0.73: the clock is still a few percent fast, the memory
-      leads by ~70 ms and the reaction pulls against it (Open).
+      comes in at cycle 2.4 (0.8 s), 2.3 (1.2 s), 1.8 (2 s), 1.3 (4 s) and is then on 77-100%
+      of the time; eye gain from then 0.84-1.11, except one overshoot of 1.30 in cycle 4 of
+      the 0.8 s swing. That one is the map's fast start-up learning overshooting for a cycle
+      (its own prediction reaches 1.12x the speed it learns from), as a repetitive controller
+      with high gain does. Slower start learning, learning in proportion to the clock's swing,
+      a map that stores speeds and three ways of handing over from the reaction each traded it
+      for a dip of similar size at another period, so it is kept and reported under S1 as the
+      model's start-up wobble (decided with Sagi).
 - [x] Motion bank (D7; `pursuit/bank.py`). The gated detectors are counted event by event (a
       2 ms gate is finer than the 5 ms step). On the development pendulum runs it gives exactly
       the gated line of the D7 table (`scripts/cogsci/check_bank.py`), at ~12 ms of CPU per 5 ms
@@ -502,7 +513,7 @@ The model and the reaction alone, same eye, same input. Outputs to `runs/cogsci/
 | S1 | Start of motion | steady real runs | cycles until gain and lag settle |
 | S2 | Steady motion (one period adjusts) | steady real runs; sim across periods | gain and lag; the period range where prediction holds |
 | S3 | Target hidden 0.5, 1, 2 cycles, from 8 starts, 4 dampings | steady pendulum runs (`blank=`) | eye velocity through the gap, as a fraction of before |
-| S4 | Target stops, 4 dampings | sim (no real run has a clean stop) | how long and how far the eye carries on |
+| S4 | Target stops, 4 dampings | sim (no real run has a clean stop: the pendulum caught in `wide_break` stops only after 4 s of wild motion) | how long and how far the eye carries on |
 | S5 | Rhythm changes | the pendulum push run; sim period steps | cycles to adapt |
 | S6 | One odd cycle | sim | how much of it shows up in the next cycle |
 | S7 | Unpredictable motion | sim (random path) | gain and lag against the reactive path alone; also apart on stretches where the bar moves along itself and across it (the aperture problem, D7) |
@@ -566,13 +577,7 @@ this audience, not copied from MCSoC. Six pages, references extra:
 
 ## Open
 
-- The handover dip in cycles 4-6 of fast clean sinusoids (see Build, start-up).
-
-- S3: with the target hidden there is no slip, so the reaction keeps the speed it had. Beside a
-  memory 10% too slow that is 1-11% of peak speed; the reaction alone glides on at 16-68%.
-  Looked at again once the clock runs in the loop.
 - Who attends Bilbao; the travel grant.
-- Whether any real recording has a clean stop (decides whether S4 is real or sim).
 - Reviewer question: why are some situations simulated, and what do they check? Answer: the
   human experiments also move a dot by formula, and a clean stop, one odd cycle or a period
   step on cue cannot be made with a real pendulum. The simulation goes through the same camera

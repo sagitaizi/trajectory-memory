@@ -71,11 +71,18 @@ def test_it_never_moves_the_eye_when_keeping_the_current_speed_predicts_as_well(
     assert (tr.memory_velocity == 0).all()
 
 
-def test_it_does_not_overshoot_while_its_clock_falls_into_step():
-    tr = follow(ClockMemory(DT), swing_txy(duration_s=6.0), DT)
-    for k in range(4):
+def test_it_does_not_overshoot_or_dip_while_its_clock_falls_into_step():
+    tr = follow(ClockMemory(DT), swing_txy(duration_s=9.6), DT)
+    for k in range(2, 8):
         cycle = (tr.t >= k * 1.2) & (tr.t < (k + 1) * 1.2)
-        assert gain_lag(tr.t[cycle], tr.eye_velocity[cycle], tr.target_velocity[cycle], 1.2)[0] < 1.15
+        assert 0.8 < gain_lag(tr.t[cycle], tr.eye_velocity[cycle], tr.target_velocity[cycle], 1.2)[0] < 1.15
+
+
+def test_on_a_fast_swing_it_drives_the_eye_at_the_target_velocity():
+    tr = follow(ClockMemory(DT), swing_txy(0.8, 10.0), DT)
+    late = tr.t > 6.0
+    for velocity in (tr.memory_velocity, tr.eye_velocity):
+        assert gain_lag(tr.t[late], velocity[late], tr.target_velocity[late], 0.8)[0] == pytest.approx(1.0, abs=0.08)
 
 
 def test_it_locks_on_and_drives_the_eye_at_the_target_velocity(steady):

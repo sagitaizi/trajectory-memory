@@ -37,6 +37,18 @@ def test_an_undriven_clock_fades_to_about_a_third_in_its_damping_time(cycles):
     assert o[at, 1].mean() / o[before, 1].mean() == pytest.approx(0.37, abs=0.1)
 
 
+def test_a_damped_clock_is_started_by_the_target_alone():
+    o = run(OscillatorBank(DT, (1.2,)), 1.2, 0.0, 1.0)
+    assert o[:, 1].max() < 0.1
+
+
+def test_a_damped_clock_at_the_right_period_starts_in_step_and_keeps_it():
+    T = 0.8
+    o = run(OscillatorBank(DT, (T,)), T, 8 * T)
+    assert np.all(np.abs(o[:, 3] / T - 1) < 0.08)
+    assert np.abs(o[o[:, 0] > T, 2]).max() < 0.5
+
+
 def test_without_damping_the_clock_keeps_its_swing():
     o = run(OscillatorBank(DT, (1.2,), damping_cycles=None), 1.2, 6.0, 3.6)
     assert o[-100:, 1].mean() > 0.9

@@ -42,7 +42,8 @@ def _damped_weights(n: int, damping_cycles: float, tau: float, seed: int, radius
 class OscillatorBank:
     """Clocks that differ in their starting period. `step(drive)` takes the target's position
     along its main direction, in units of its amplitude (NaN = unseen). `damping_cycles`
-    None is the MCSoC clock, which keeps its swing by itself."""
+    None is the MCSoC clock, which keeps its swing by itself and is kicked to start; a damped
+    clock is started by the target alone, so it starts in step with it."""
 
     def __init__(self, dt_s: float, periods_s=PERIODS_S, damping_cycles: float | None = 1.0, n: int = 3000,
                  tau_syn_s: float = 0.05, k_rate: float = 0.6, kick_s: float = 0.1, seed: int = 1, device=None):
@@ -88,14 +89,14 @@ class OscillatorBank:
         self.t += self.dt_s
         self.driven = bool(np.isfinite(drive))
         F = float(np.clip(drive, -1.5, 1.5)) if np.isfinite(drive) else 0.0
-        kick = 1.0 if self.t < self.kick_s else 0.0
         rate = [omega_to_w(o) for o in self.omega]
         B = len(self.omega)
         if self.damping_cycles is None:
+            kick = 1.0 if self.t < self.kick_s else 0.0
             u = np.column_stack([np.full(B, kick), np.zeros(B), rate, np.full(B, F_SCALE * F)])
         else:
             push = self.tau_syn_s * self.omega / (np.pi * self.damping_cycles) * F     # unit swing at unit drive
-            u = np.column_stack([kick + push, np.zeros(B), rate])
+            u = np.column_stack([push, np.zeros(B), rate])
         with torch.no_grad():
             act, self.state = self.pop.step(torch.tensor(u, dtype=torch.float32, device=self.device), self.state)
             self.xy = self.pop.decode(act).reshape(B, -1)[:, :2].cpu().numpy()
