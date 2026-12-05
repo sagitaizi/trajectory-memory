@@ -59,8 +59,9 @@ class Replay:
         self.t0, self.name = txy[0, 0], name
         self.blank = None if blank is None else (self.t0 + blank[0], self.t0 + blank[1])
         self.memory = Drawn(DT, keep_every=max(1, int(round(1 / (fps * DT)))))
-        self.mine = follow(self.memory, txy, DT, blank=self.blank, speed=bank_speed(name, txy[:, 0]))
-        self.alone = follow(None, txy, DT, blank=self.blank)
+        speed = bank_speed(name, txy[:, 0])
+        self.mine = follow(self.memory, txy, DT, blank=self.blank, speed=speed)
+        self.alone = follow(None, txy, DT, blank=self.blank, speed=speed)
         self.path_steps = np.array(sorted(self.memory.paths))
 
     def frame(self, t_clip, note=""):

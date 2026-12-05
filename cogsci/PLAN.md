@@ -30,7 +30,7 @@ Goals: a 6-page paper a cognitive scientist reads as a test of a model of the mi
 pursuit researcher uses (gain, lag in ms, cycles).
 
 Non-goals: new recordings; training on real recordings; human experiments of our own;
-catch-up saccades; real motors (the eye is simulated; the camera stays fixed); energy, Loihi
+a model of saccades (the eye has a simple catch-up rule, D1); real motors (the eye is simulated; the camera stays fixed); energy, Loihi
 and real-time claims.
 
 Anti-goals: claiming the model *is* how the brain does it; picking the human findings that
@@ -140,6 +140,20 @@ Decided:
   after a target starts moving, before feedback or prediction act, so no situation's data
   sets it. Until that number is sourced: the strongest value that does not make the eye
   overshoot and ring at the 100 ms delay.
+- **D1, position:** the speed loop alone never brings the eye back onto the target after a gap
+  (the eye stays off by however far it fell behind in the gap, to the end). Catch-up
+  saccades are added, as people's eyes fix position error mostly with them (decided with
+  Sagi). A simple rule, not a model of saccades; speed measures cut the jumps out, as pursuit
+  studies do. The rule (decided with Sagi): a jump when the eye would not cross the target within
+  40-180 ms at the present slip, ~125 ms later (de Brouwer, Yüksel et al. 2002), landing where
+  the seen target will be, carried forward by the motion bank's speed (de Brouwer, Missal et al.
+  2002); no jump for errors under 60 px. The eye knows its own jumps, so they move nothing else.
+  Jumps alone made steady following worse: they land 12-30 px off (the localiser's jitter and the
+  speed), and a velocity-only eye keeps any error under the minimum for good. So the reaction also
+  gets a weak pull, eye acceleration 0.5/s² per px of position error (a ~7 s time constant), which
+  clears what jumps leave. Development runs, eye with the memory, median px from the target: after
+  the 2.4 s gap 299 -> 23; steady 18-27 without correction, 20-35 with. The reaction alone gets the
+  bank's speed for aiming only, so it stays the same eye without the memory.
 - Delay, response and reaction strength are measured human values, not adjusted (D6).
 - **D2, velocity:** the localiser's raw 5 ms velocity is noisy, 0.85-2.1x the pendulum's own
   speed (`scripts/cogsci/velocity_noise.py`; 50 ms of smoothing brings it to 0.3-0.6x at ~50
@@ -205,17 +219,29 @@ Decided:
   velocity in a gap is one ratio over the window against the eye's own velocity at the same
   points of the cycle before, not point by point (velocity passes zero at turnarounds). The
   damping departs from the MCSoC clock; its lock-on is rechecked in the build. In a gap
-  there is no slip, so the reaction keeps the speed it had. With the clock memory in the
-  loop that is small: 1.5-2.1% of peak speed (median over 8 starts), at most 8.4%, on the
-  steady development pendulum runs. The reaction alone glides on at 48-52% (at most 76%),
-  which is the baseline's own behaviour in S3.
+  there is nothing to react to, so the reaction lets go of its speed at the rate it takes
+  hold (0.27 s, D1) and only the memory carries the eye (decided with Sagi). Kept speed
+  had made the eye drift up to 450 px up or down in a 2-cycle gap (median 150): the reaction
+  carries much of the arc's rise and fall, which the memory only partly learns. Letting go:
+  median 27 px, at most 75; eye speed in and after the gap unchanged. The reaction alone
+  slows to a stop: 32% of its speed before over a one-cycle gap (at most 47%), 6% in its
+  second half, which is the baseline's own behaviour in S3.
+  When the target comes back, each clock is lifted to its swing before the gap until its own
+  swing has grown back (decided with Sagi): only the gap's fade is undone, so start-up and
+  rhythm changes, where a small swing marks a clock not yet in step, are unchanged. Without
+  it the clock kept the beat (±50 ms) but played at 0.2-0.45 of the target's speed for 1-2
+  cycles, the map grew to make up for it, and a drifting clock could win for a moment. Eye
+  speed error in the first second after a 1/2/3-cycle gap on the development runs: 0.56/0.75/
+  0.80 before, 0.33/0.43/0.53 with it; inside the gap unchanged.
 - **D5, no surprise signal** (decided with Sagi): the model has no surprise score, no slow
   copy of the map and no alarm, and the paper no surprise situation (S8 dropped). They would
   move nothing in the eye, no eye-movement number for noticing a broken pattern was found
   (mismatch responses are brain-wave measures), and the eye's response to a broken pattern is
   tested in S4 and S5.
 - **D6, settings** (Claude's call, checked by Sagi):
-  - Fixed: the eye's delay, response and reaction strength (D1), the 20 ms velocity smoothing
+  - Fixed: the eye's delay, response and reaction strength (D1); its jump minimum (60 px, about
+    smooth following's own 90th-percentile error) and pull (0.5/s²), set on the development runs,
+    where they move the eye's speed by under 0.1% with the memory (D1); the 20 ms velocity smoothing
     (D2), the clock's damping (one cycle; D3, gaps) and cells (D3),
     its rate constant and period range as published in MCSoC.
   - Adjusted: the map's learning-rate schedule (start rate, end rate, how fast it falls).
@@ -223,12 +249,12 @@ Decided:
     and lag at one period, 4 s, in simulation; Brostek et al. 2017). *Test on:* S1, S2's other
     periods, S3-S7.
   - The score: closeness to the adjust-on human values.
-  - Result (`scripts/cogsci/tune.py`, with the motion bank's speed in (D7); to check): 15 of
+  - Result (`scripts/cogsci/tune.py`, with the motion bank's speed in (D7)): 15 of
     the 27 learning-rate schedules tried give an eye gain within the human spread at 4 s and a
     lag within 15 ms on all three simulated swings, once the localiser's own lag (21-29
     ms) is taken out; most of the rest have the lowest end rate (0.01) and lag 20-85 ms on
     some swings. The data cannot tell the 15 apart, so the published schedule stays (eye gain
-    0.97-0.99, lag -1 to -7 ms).
+    0.97-1.00, lag 0 to -7 ms).
   - Set on the MCSoC development pendulum runs and a few simulated clips; frozen before any
     test-on run. Grids and chosen values go in the paper or its supplement, and the results
     table marks which situations were adjusted on.
@@ -417,7 +443,7 @@ Decided:
 
 ### 1. Question and first design — Nov 21 – Nov 26
 
-- [ ] Sagi signs off `cogsci/materials/question.md`.
+- [x] Sagi signs off `cogsci/materials/question.md`.
 - [x] D1-D6 settled.
 - [ ] Download the CogSci template; Sagi and Elishai create PCS accounts (by 2027-01-08,
       two weeks before our submission).
@@ -430,8 +456,8 @@ Notes in `cogsci/materials/`, one file per topic; every paper used goes into
 from a paper readable in full for free, or from a free paper that reports it; abstract-only
 sources are used for trends, not numbers.
 
-**Sagi's list: to understand the account and its rivals** (about 8 papers; can share time with the
-learning sessions in `ROADMAP.md` track 3):
+**Sagi's list: to understand the account and its rivals** (about 8 papers; on hold, Claude
+summarises a paper when Sagi asks):
 
 | Topic | Start with |
 |---|---|
@@ -498,7 +524,7 @@ In order, each one tested before the next:
       hands it to the memory one delay late. Read-out: the slowest velocity the firing groups
       agree on (D7). Bank error on the full simulated swings: median 0.04-0.06, rms 0.11-0.23 of
       their speed, 91-94% of steps read.
-- [ ] Sagi checks D6.
+- [x] Sagi checks D6.
 
 Code goes in `pursuit/`, tests in `tests/pursuit/`; `trajmem/` and `runs/paper/` stay as
 the MCSoC paper left them (`cogsci/CLAUDE.md`).
@@ -513,7 +539,7 @@ The model and the reaction alone, same eye, same input. Outputs to `runs/cogsci/
 | S1 | Start of motion | steady real runs | cycles until gain and lag settle |
 | S2 | Steady motion (one period adjusts) | steady real runs; sim across periods | gain and lag; the period range where prediction holds |
 | S3 | Target hidden 0.5, 1, 2 cycles, from 8 starts, 4 dampings | steady pendulum runs (`blank=`) | eye velocity through the gap, as a fraction of before |
-| S4 | Target stops, 4 dampings | sim (no real run has a clean stop: the pendulum caught in `wide_break` stops only after 4 s of wild motion) | how long and how far the eye carries on |
+| S4 | Target stops, 4 dampings | sim (no real run has a clean stop: the pendulum caught in `wide_break` stops only after 4 s of wild motion; there the near-still target gives few events, the localiser hops up to ~180 px and the eye jumps after it, so check the sim for the same after the stop) | how long and how far the eye carries on |
 | S5 | Rhythm changes | the pendulum push run; sim period steps | cycles to adapt |
 | S6 | One odd cycle | sim | how much of it shows up in the next cycle |
 | S7 | Unpredictable motion | sim (random path) | gain and lag against the reactive path alone; also apart on stretches where the bar moves along itself and across it (the aperture problem, D7) |
@@ -522,7 +548,10 @@ S8 (surprise) is dropped (D5).
 
 Real against simulated: S2 and S5 are also run on a simulation of the real clip (same period,
 swing and change). The same answer on both is what lets the sim-only situations (S4, S6, S7)
-stand.
+stand. It is also the answer to "why simulate?": the human experiments move a dot by formula
+too, a clean stop, one odd cycle or a period step on cue cannot be made with a real pendulum,
+and the simulation goes through the same camera model and frozen localiser with the true
+motion known exactly.
 
 **Done when** every kept situation has a human number, a model number and a reaction-alone number.
 
@@ -539,8 +568,13 @@ this audience, not copied from MCSoC. Six pages, references extra:
 | 3 Model | the eye loop; the front end in one paragraph (cited); the clock memory; one figure | 1.3 |
 | 4 Method | the recordings and simulations; each situation and its human counterpart; units and match rule | 0.6 |
 | 5 Results | the comparison table; one subsection per situation; figures for the gap and the rhythm change | 1.6 |
-| 6 Discussion | where the model fits people, where it does not, and why; rival accounts; predictions for new experiments; limits (simulated eye, no saccades, one target) | 0.9 |
+| 6 Discussion | where the model fits people, where it does not, and why; rival accounts; predictions for new experiments; limits (simulated eye, a catch-up rule not a saccade model, one target) | 0.9 |
 | AI-use statement, acknowledgements | required by CogSci | 0.2 |
+
+Stressed in the Introduction and Method: the adjust-on/test-on split (D6) is there because the
+question is whether a model that works (reads the motion correctly and keeps the eye in step)
+also behaves like people where it was never set to, not to fit people. The one adjust-on
+point is where working well and people agree (gain ~1, no lag).
 
 **Done when** Sagi has approved the outline with bullet points and sources per section.
 
@@ -559,7 +593,6 @@ this audience, not copied from MCSoC. Six pages, references extra:
       work"; file named `<first two title words>_<date>.pdf`; PDF metadata clean.
 - [ ] Page check in the unchanged template: 6 pages, appendices inside them, fonts embedded.
 - [ ] AI-use statement written.
-- [ ] Decide the travel grant (only at submission) and who attends.
 - [ ] Optional anonymised supplement (OSF) for what does not fit.
 - [ ] Submit through PCS by **2027-01-22**.
 
@@ -574,13 +607,3 @@ this audience, not copied from MCSoC. Six pages, references extra:
 | Dec 18–23 | remaining runs, skeleton | — |
 | Dec 24–Jan 10 | writing | draft to Elishai Jan 11 |
 | Jan 11–22 | revision, submission | PCS accounts by Jan 8 |
-
-## Open
-
-- Who attends Bilbao; the travel grant.
-- Reviewer question: why are some situations simulated, and what do they check? Answer: the
-  human experiments also move a dot by formula, and a clean stop, one odd cycle or a period
-  step on cue cannot be made with a real pendulum. The simulation goes through the same camera
-  model and frozen localiser, so the model's input is as noisy as from a recording, and the true
-  motion is known exactly. Where both exist, real and simulated runs agree (Runs). The last
-  part holds only once that check is run.

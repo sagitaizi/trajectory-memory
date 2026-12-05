@@ -32,8 +32,9 @@ def runs(clip, positions, start_s, blank=None):
     txy, velocity, period_s = real_run(clip, positions, start_s)
     t0 = txy[0, 0]
     gap = None if blank is None else (t0 + blank[0], t0 + blank[1])
-    with_clock = follow(ClockMemory(DT), txy, DT, blank=gap, speed=bank_speed(clip, txy[:, 0]))
-    alone = follow(None, txy, DT, blank=gap)
+    speed = bank_speed(clip, txy[:, 0])
+    with_clock = follow(ClockMemory(DT), txy, DT, blank=gap, speed=speed)
+    alone = follow(None, txy, DT, blank=gap, speed=speed)
     t = with_clock.t - t0
     return t, np.atleast_2d(velocity(with_clock.t))[:, 0], with_clock, alone, period_s, t0
 

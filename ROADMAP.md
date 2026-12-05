@@ -22,7 +22,7 @@ with biology, and keep the rest of the paper.
 - **Plan (Elishai has given the go-ahead).** A spiking clock model of how people follow a
   repeating motion with their eyes, driving a simulated eye, compared with published human
   findings. No new recordings; new runs on the existing ones where the comparison needs them. Authors as on
-  MCSoC. Who attends Bilbao, and the travel grant, are open (decide before Feb 1).
+  MCSoC. Sagi handles who attends Bilbao and the travel grant.
 - **Format.** 6 pages including appendices, references unlimited, CogSci's own template
   (changing margins or font is a desk reject). Submitted as PDF through PCS; every author needs
   a PCS account at least two weeks before the deadline. Proceedings are CC-BY and not

@@ -129,3 +129,39 @@ def test_it_learns_nothing_while_the_target_is_hidden():
 def test_the_same_run_twice_is_the_same():
     m, txy = a_clock(), swing_txy(duration_s=5.0)
     assert np.array_equal(follow(m, txy, DT).gaze, follow(m, txy, DT).gaze)
+
+
+@pytest.fixture(scope="module")
+def after_gap():
+    m = a_clock()
+    size = []
+
+    class Watch:
+        def __getattr__(self, name):
+            return getattr(m, name)
+        def observe(self, position, velocity):
+            m.observe(position, velocity)
+            size.append(float(m.map[0].norm()))   # the clock nearest the swing's 1.2 s
+    tr = follow(Watch(), swing_txy(duration_s=18.0), DT, blank=(9.0, 11.4))
+    return m, tr, np.array(size)
+
+
+def test_when_the_target_comes_back_it_plays_at_its_size_before_the_gap(after_gap):
+    _, tr, _ = after_gap
+    before = tr.memory_velocity[(tr.t > 7) & (tr.t < 9), 0].std()
+    assert tr.memory_velocity[(tr.t > 11.6) & (tr.t < 12.8), 0].std() > 0.85 * before
+
+
+def test_its_map_does_not_grow_to_make_up_for_a_faded_swing(after_gap):
+    _, tr, size = after_gap
+    assert size[(tr.t > 11.4) & (tr.t < 14)].max() < 1.05 * size[(tr.t > 7) & (tr.t < 9)].mean()
+
+
+def test_the_lift_ends_once_its_swing_has_grown_back(after_gap):
+    m, _, _ = after_gap
+    assert (m.lift == 0).all()
+
+
+def test_without_a_gap_nothing_is_lifted(steady):
+    m, _ = steady
+    assert (m.lift == 0).all()

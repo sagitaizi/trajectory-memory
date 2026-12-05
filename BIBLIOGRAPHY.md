@@ -616,6 +616,16 @@ Notes and how far each was read: `cogsci/materials/reading-pursuit.md`. Entries 
 - **Why:** 12 people, sinusoid 0.25 Hz: gain 1.03 ± 0.09, no lag; onset latency 141 ± 15 ms.
 - **Where:** CogSci S2 (adjust on), D1 (delay check).
 
+### de Brouwer, Yüksel, Blohm, Missal & Lefèvre, 2002 — "What triggers catch-up saccades during visual tracking?"
+- *Journal of Neurophysiology* 87(3):1646–1650. doi:10.1152/jn.00432.2001. Free (JNP). Abstract via search; to read.
+- **Why:** the eye crossing time (position error / slip): no catch-up saccade while it is 40–180 ms; otherwise one ~125 ms later.
+- **Where:** CogSci D1 (the eye's catch-up rule).
+
+### de Brouwer, Missal, Barnes & Lefèvre, 2002 — "Quantitative analysis of catch-up saccades during sustained pursuit"
+- *Journal of Neurophysiology* 87(4):1772–1780. doi:10.1152/jn.00621.2001. Free (JNP). Abstract via search; to read.
+- **Why:** catch-up saccades use both position error and slip, landing where the target will be; ~90 ms needed to use a change in its path.
+- **Where:** CogSci D1 (where a jump lands).
+
 ### Soechting, Rao & Juveli, 2010 — "Incorporating prediction in models for two-dimensional smooth pursuit"
 - *PLoS ONE* 5(9):e12574. doi:10.1371/journal.pone.0012574. CC BY. Text read.
 - **Why:** gain and phase over frequency on sums of sines; delay ~100 ms; predictive model.

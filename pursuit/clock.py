@@ -1,5 +1,7 @@
 """The clock memory: spiking clocks that fall into step with the target, and a learned map from
-a clock's phase to the target's velocity, scaled by the clock's swing.
+a clock's phase to the target's velocity, scaled by the clock's swing. The swing fades while the
+target is hidden; when it comes back, each clock is lifted to its swing before the gap until its
+own swing has grown back, so only the gap's fade is undone.
 
 Everything it is shown is one visual delay old, so it pairs late velocity with late phase, and
 `velocity(ahead_s)` reads the map that far ahead. Each clock is judged by how well its read-ahead
@@ -46,12 +48,14 @@ class ClockMemory:
         self.axis, self.ring_state = _Axis(self.dt_s), self.ring.init_state(B)
         self.map = torch.zeros(B, 2, self.n_ring)
         self.best = None
+        self.kept, self.lift, self.seen = np.zeros(B), np.zeros(B), False
         self.predicted, self.held = np.full(B, np.nan), np.nan
         self.made = deque()                             # (each clock's read-ahead, velocity seen) per step
 
     def observe(self, position, velocity) -> None:
         self.clocks.step(self.axis.drive(np.asarray(position, dtype=float)))
-        swing = torch.tensor(self.clocks.swing, dtype=torch.float32)
+        self._lift_after_gap()
+        swing = torch.tensor(self._size(self.clocks.swing), dtype=torch.float32)
         phase = torch.tensor(self.clocks.phase, dtype=torch.float32)
         with torch.no_grad():
             act, self.ring_state = self.ring.step(torch.stack([phase.cos(), phase.sin()], 1), self.ring_state)
@@ -61,6 +65,18 @@ class ClockMemory:
                             power=(cells * cells).sum(1, keepdim=True) + 1e-3)
         self._check(np.asarray(velocity, dtype=float))
         self._choose()
+
+    def _lift_after_gap(self) -> None:
+        if self.clocks.driven:
+            swing = self.clocks.swing
+            if not self.seen:
+                self.lift = self.kept.copy()
+            self.lift = np.where(swing >= self.lift, 0.0, self.lift)
+            self.kept = np.maximum(swing, self.lift)
+        self.seen = self.clocks.driven
+
+    def _size(self, swing) -> np.ndarray:
+        return np.maximum(swing, self.lift) if self.clocks.driven else swing
 
     def _check(self, velocity) -> None:
         """How well each clock read one delay ahead, and how well keeping the speed then seen did."""
@@ -106,7 +122,7 @@ class ClockMemory:
         unit = torch.tensor(xy / np.maximum(swing, 1e-6)[:, None], dtype=torch.float32)
         with torch.no_grad():
             tuning = lif_rates(unit @ w.scaled_encoders.T + w.bias)
-            return swing[:, None] * torch.einsum("bcn,bn->bc", self.map, tuning / 100.0).numpy()
+            return self._size(swing)[:, None] * torch.einsum("bcn,bn->bc", self.map, tuning / 100.0).numpy()
 
     def period(self) -> float:
         return np.nan if self.best is None else float(TWO_PI / self.clocks.omega[self.best])

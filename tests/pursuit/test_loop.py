@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from pursuit.eye import VISUAL_DELAY_S
+from pursuit.eye import CATCH_UP_MIN_ERROR, VISUAL_DELAY_S
 from pursuit.loop import PursuitMemory, follow
 
 DT, D = 0.005, round(VISUAL_DELAY_S / 0.005)
@@ -61,7 +61,7 @@ def test_with_a_perfect_memory_the_eye_stays_on_the_target():
 
 
 def test_without_reading_ahead_the_eye_is_one_delay_late():
-    tr = follow(TrueVelocity(reads_ahead=False), a_swing(), DT, reaction_gain=0.0)
+    tr = follow(TrueVelocity(reads_ahead=False), a_swing(), DT, reaction_gain=0.0, pull=0.0)
     late = true_velocity(tr.t + DT / 2 - VISUAL_DELAY_S)
     assert np.allclose(tr.eye_velocity, late)
 
@@ -77,7 +77,7 @@ def test_the_reaction_alone_follows_late_and_short():
 
 def test_the_memory_sees_the_true_motion_one_delay_late_whatever_the_eye_does():
     still, moving = Silent(), TrueVelocity()
-    assert np.ptp(follow(still, a_swing(), DT, reaction_gain=0.0).gaze, axis=0).max() == 0.0
+    assert np.ptp(follow(still, a_swing(), DT, reaction_gain=0.0, jump_min_error=None, pull=0.0).gaze, axis=0).max() == 0.0
     follow(moving, a_swing(), DT, reaction_gain=2.0)
     p_still, v_still = (np.array(x) for x in zip(*still.seen))
     p_moving, v_moving = (np.array(x) for x in zip(*moving.seen))
@@ -154,3 +154,65 @@ def test_a_hidden_target_hides_the_speed_read_from_events_too():
 def test_the_speed_must_have_one_reading_per_step():
     with pytest.raises(ValueError):
         follow(Silent(), a_swing(), DT, speed=np.zeros((5, 2)))
+
+
+def test_with_a_perfect_memory_the_eye_never_jumps():
+    assert not follow(TrueVelocity(), a_swing(), DT).jumps.any()
+
+
+class Blind(TrueVelocity):
+    """A perfect memory that says nothing while the target is unseen, so the eye falls behind."""
+
+    def velocity(self, ahead_s):
+        return super().velocity(ahead_s) if np.isfinite(self.seen[-1][0]).all() else np.array([np.nan, np.nan])
+
+
+def test_after_a_hidden_stretch_a_jump_brings_the_eye_back_onto_the_target():
+    tr = follow(Blind(), a_swing(), DT, blank=(3.0, 4.5))
+    off = np.linalg.norm(tr.gaze - tr.target, axis=1)
+    assert off[(tr.t > 4.0) & (tr.t < 4.5)].max() > 50.0
+    assert tr.jumps[tr.t > 4.5].any() and off[tr.t > 5.5].max() < CATCH_UP_MIN_ERROR
+
+
+def test_jumps_leave_the_eye_speed_and_what_the_memory_sees_as_they_were():
+    swing = a_swing()
+    with_jumps, without = Blind(), Blind()
+    a = follow(with_jumps, swing, DT, blank=(3.0, 4.5), pull=0.0)
+    b = follow(without, swing, DT, blank=(3.0, 4.5), jump_min_error=None, pull=0.0)
+    assert a.jumps.any() and not b.jumps.any()
+    assert np.allclose(a.eye_velocity, b.eye_velocity)
+    pa, va = (np.array(x) for x in zip(*with_jumps.seen))
+    pb, vb = (np.array(x) for x in zip(*without.seen))
+    assert np.allclose(pa, pb, equal_nan=True) and np.allclose(va, vb, equal_nan=True)
+
+
+def test_the_reaction_alone_jumps_to_catch_up_but_keeps_its_speed():
+    a, b = follow(None, a_swing(), DT, pull=0.0), follow(None, a_swing(), DT, jump_min_error=None, pull=0.0)
+    assert a.jumps.any()
+    assert np.allclose(a.eye_velocity, b.eye_velocity)
+    off = lambda tr: np.median(np.linalg.norm(tr.gaze - tr.target, axis=1)[tr.t > 4.5])  # noqa: E731
+    assert off(a) < off(b)
+
+
+
+def test_jumps_are_aimed_with_the_speed_read_from_events_when_given():
+    swing = a_swing()
+    fast = np.tile([5000.0, 0.0], (len(swing), 1))
+    a, b = follow(None, swing, DT, speed=fast), follow(None, swing, DT)
+    k = np.flatnonzero(b.jumps.any(1))[0]
+    assert np.array_equal(a.gaze[:k + 1], b.gaze[:k + 1]) and a.jumps[k].any()
+    assert a.jumps[k, 0] - b.jumps[k, 0] > 300.0
+
+
+def test_without_jumps_the_pull_slowly_brings_the_eye_back_after_a_hidden_stretch():
+    for pull, shrinks in ((0.0, False), (0.5, True)):
+        tr = follow(Blind(), a_swing(15.0), DT, blank=(3.0, 4.5), jump_min_error=None, pull=pull)
+        off = np.linalg.norm(tr.gaze - tr.target, axis=1)
+        early, late = off[(tr.t > 4.6) & (tr.t < 6.1)].max(), off[(tr.t > 12.0) & (tr.t < 13.5)].max()
+        assert early > 50.0 and (late < 0.5 * early) == shrinks
+
+
+def test_the_reaction_alone_stops_the_eye_while_the_target_is_hidden():
+    tr = follow(None, a_swing(), DT, blank=(3.0, 4.5))
+    peak = np.abs(tr.eye_velocity[(tr.t > 1.0) & (tr.t < 3.0)]).max()
+    assert np.abs(tr.eye_velocity[(tr.t > 4.2) & (tr.t < 4.5)]).max() < 0.05 * peak

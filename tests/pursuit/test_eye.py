@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from pursuit.eye import REACTION_GAIN, VISUAL_DELAY_S, Delay, Eye, Reaction
+from pursuit.eye import CATCH_UP_LATENCY_S, REACTION_GAIN, VISUAL_DELAY_S, CatchUp, Delay, Eye, Reaction, crossing_time
 
 DT = 0.005
 
@@ -54,13 +54,79 @@ def test_a_stronger_reaction_would_overshoot():
     assert step_response(1.5 * REACTION_GAIN).max() > 1.01
 
 
-def test_reaction_keeps_its_speed_while_the_target_is_unseen():
+def test_reaction_lets_go_of_its_speed_at_its_own_rate_while_the_target_is_unseen():
     r = Reaction(DT, gain=2.0)
-    before = r.step(np.array([10.0, 0.0]))
-    assert np.array_equal(r.step(np.array([np.nan, np.nan])), before)
+    before = r.step(np.array([10.0, 0.0])).copy()
+    for _ in range(int(round(0.5 / DT))):
+        after = r.step(np.array([np.nan, np.nan]))
+    assert after == pytest.approx(before / np.e)
 
 
 def test_eye_moves_at_the_commanded_speed_at_once():
     eye = Eye(DT, gaze=np.array([320.0, 240.0]))
     eye.step(np.array([100.0, -50.0]))
     assert np.allclose(eye.gaze, [320.5, 239.75])
+
+
+def test_eye_jumps_and_keeps_count_of_its_jumps():
+    eye = Eye(DT, gaze=np.array([320.0, 240.0]))
+    eye.jump(np.array([30.0, -10.0]))
+    eye.jump(np.array([-5.0, 0.0]))
+    assert np.allclose(eye.gaze, [345.0, 230.0]) and np.allclose(eye.jumped, [25.0, -10.0])
+
+
+def test_crossing_time_is_when_the_eye_reaches_the_target_along_the_error():
+    assert crossing_time(np.array([10.0, 0.0]), np.array([-100.0, 0.0])) == pytest.approx(0.1)
+    assert crossing_time(np.array([6.0, 8.0]), np.array([-60.0, -80.0])) == pytest.approx(0.1)
+    assert crossing_time(np.array([10.0, 0.0]), np.array([100.0, 0.0])) == np.inf
+    assert crossing_time(np.array([10.0, 0.0]), np.array([0.0, 50.0])) == np.inf
+
+
+def run_catch_up(error, slip, steps, min_error=5.0):
+    c = CatchUp(DT, min_error)
+    return [c.step(np.array(error, float), np.array(slip, float)) for _ in range(steps)]
+
+
+LATENCY = round(CATCH_UP_LATENCY_S / DT)
+
+
+def test_no_jump_while_smooth_following_closes_the_error_in_time():
+    assert not any(run_catch_up([10.0, 0.0], [-100.0, 0.0], 100))
+
+
+def test_a_jump_is_due_one_latency_after_the_error_stops_closing_in_time():
+    out = run_catch_up([50.0, 0.0], [0.0, 0.0], 3 * LATENCY)
+    assert out.index(True) == LATENCY
+
+
+def test_an_error_closing_too_fast_also_triggers_a_jump():
+    assert any(run_catch_up([10.0, 0.0], [-1000.0, 0.0], 2 * LATENCY))
+
+
+def test_no_jump_for_an_error_under_the_minimum():
+    assert not any(run_catch_up([4.0, 0.0], [0.0, 0.0], 100))
+
+
+def test_no_jump_while_the_target_is_unseen():
+    assert not any(run_catch_up([np.nan, np.nan], [np.nan, np.nan], 100))
+
+
+def test_no_second_jump_is_triggered_while_one_is_waiting():
+    out = run_catch_up([50.0, 0.0], [0.0, 0.0], LATENCY + 1)
+    assert sum(out) == 1
+
+
+def test_the_pull_changes_the_speed_in_proportion_to_the_position_error():
+    r = Reaction(DT, gain=2.0, pull=3.0)
+    assert np.allclose(r.step(np.zeros(2), np.array([10.0, -4.0])), [3.0 * 10 * DT, -3.0 * 4 * DT])
+
+
+def test_without_a_pull_the_position_error_moves_nothing():
+    assert np.array_equal(Reaction(DT, gain=2.0).step(np.zeros(2), np.array([10.0, 0.0])), [0.0, 0.0])
+
+
+def test_the_pull_rests_while_the_target_is_unseen():
+    r = Reaction(DT, gain=0.0, pull=3.0)
+    before = r.step(np.array([1.0, 0.0]), np.array([10.0, 0.0])).copy()
+    assert np.array_equal(r.step(np.array([np.nan, np.nan]), np.array([np.nan, np.nan])), before)
+
