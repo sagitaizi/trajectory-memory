@@ -53,7 +53,7 @@ session closes with the questions a listener might ask.
 | 7 | Baselines and metrics: the Kalman filter, the harmonic fit, AUC, latency | §IV-C, §IV-E |
 | 8 | The results, number by number | §V |
 | 9 | What is spiking, energy and hardware, and what comes next | §VI |
-| 10 | The talk: slides and a dry run | — |
+| 10 | Mock Q&A (remote talk: the video plays, questions are live) | — |
 
 ## Two versions of the paper
 
