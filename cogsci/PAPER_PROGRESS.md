@@ -13,8 +13,8 @@ Statuses as in the root `PAPER_PROGRESS.md`: **blocked** → **writable** → **
 | 4 | Method | blocked | situations fixed (S1–S7) |
 | 5 | Results | blocked | runs |
 | 6 | Discussion | blocked | results |
-| — | AI-use statement | writable | — |
-| — | Acknowledgements | writable | — |
+| — | Declaration of Generative AI Use | writable | — |
+| — | Acknowledgements | blocked | final version only (anonymity) |
 
 ## Submission checklist
 

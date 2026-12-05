@@ -29,8 +29,9 @@ with biology, and keep the rest of the paper.
   archival, with an abstract-only option, so a journal version can follow.
 - **Double-blind, strictly.** No author names, no self-identifying references: the MCSoC paper
   is cited in the third person. File named `<first two title words>_<date>.pdf`.
-- **Other rules.** The paper must "relate to the study of the mind". AI use must be described
-  in the Methods or Acknowledgements. Bilbao, 2027-07-28 to 31, in person; one author must
+- **Other rules.** The paper must "relate to the study of the mind". AI use goes in its own
+  section, Declaration of Generative AI Use (tool, version, purpose), outside the six pages;
+  acknowledgements only in the final version. Bilbao, 2027-07-28 to 31, in person; one author must
   register and attend. A student first author can apply for a travel grant, but only at
   submission time, and is eligible for the student-paper and modelling awards.
 - **Dates.** Decisions early April 2027; camera-ready 2027-05-07.

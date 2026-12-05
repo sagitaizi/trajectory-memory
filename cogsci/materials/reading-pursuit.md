@@ -65,7 +65,30 @@ Barnes's account, a velocity per direction released on time, is the rival the pa
 
 ### Hidden during repeating motion
 
-No human number found yet for a half-cycle gap.
+**Main source: Orban de Xivry, Missal & Lefèvre 2008** (J Vis, open access, text read). Six
+people; a spot circling at 0.15, 0.2 or 0.25 Hz (periods 4-6.7 s), radius 9.6-16 deg, speed
+9-25 deg/s; hidden three times per trial for 0.4-1.0 s, random lengths, after at least half a
+turn seen. A circle is two sinusoids a quarter-cycle apart, so this is a repeating motion.
+- Eye speed starts to fall 152 ± 4 ms (SE) after the target vanishes, with time constant
+  107 ± 8 ms (per subject 0.07-0.13 s), then levels off at **0.54-0.85 of target speed**
+  (varies across subjects and target speeds) for the rest of the gap.
+- The level does not depend on gap length for four of six subjects, nor on which of the three
+  gaps it is: half a turn was enough to set it.
+- The eye's **direction keeps turning with the unseen target**, matching it almost perfectly
+  over the first 600 ms. A fixed copy of the last-seen velocity fits the eye badly; a velocity
+  that keeps evolving fits it.
+- Predictive saccades in about 75% of gaps make up the shortfall in smooth eye travel.
+- For the model: speed through the gap as a fraction of target speed, and whether its
+  direction keeps changing, are the S3 measures; the comparison is on circling, not on our
+  pendulum's straight swing, and the gaps are shorter than a full cycle (0.06-0.25 of one).
+
+Also bearing on S3:
+- Barnes, Asselman 1991 (abstract read): a periodic target lit only 40-320 ms per half-cycle,
+  so mostly unseen, drives a volley of eye speed that peaks after 200 ms and **decays with a
+  time constant of 0.5-2 s**. Abstract only: a trend.
+- Missal & Heinen 2017 (free review, text read): during a transient gap the eye's speed falls
+  to about two-thirds of before, held up by the expectation that the target returns; without
+  that expectation it falls to zero. Ramp studies.
 
 | Study | Motion | Finding | Read |
 |---|---|---|---|
@@ -89,9 +112,20 @@ CC BY (Zenodo 8099040). Other ramp studies give 60% (Becker & Fuchs, unverified)
 
 ## Target stops (S4)
 
+- Barnes, Barnes & Chakraborti 2000 (J Neurophysiol; abstract read, the journal page is behind a
+  bot check): single-cycle sinusoids repeated on a warning cue, periods 0.64-2.56 s. When the
+  target **stopped midway** through the cycle, the eye kept moving away from the now still
+  target at the speed of earlier cycles, peaking ≥205 ms later; it went on even when people
+  tried to fixate. When the target failed to appear, the eye started anyway and peaked ~200 ms
+  after the expected start. Reported in a free paper too (Orban de Xivry et al. 2008: eye
+  speed rose for 200 ms after a sinusoid vanished at its turnaround, then fell to zero).
+- Missal & Heinen 2017 (free review, text read): when a target stops, eye speed starts falling
+  after ≈120 ms and decays exponentially with **no overshoot**; if the target vanishes, the time
+  constant is 0.10-0.15 s and the eye is near still within 400-500 ms; if it stays visible but
+  still, it depends on conditions. Ramp studies.
 - On a sinusoid stopped unpredictably after a few cycles, predictive pursuit goes on for
-  150-200 ms, in patients and controls alike. Trillenberg et al. 1998, search snippet of the
-  abstract. Nearest human number to S4.
+  150-200 ms, in patients and controls alike (16 healthy controls). Trillenberg et al. 1998,
+  abstract read on PubMed. Nearest human number to S4, but abstract only: a trend.
 - After an unexpected stop of a ramp: ~100 ms latency, then eye velocity decays to zero with a time
   constant of ~100 ms, no overshoot (Robinson et al. 1986; Pola & Wyatt 1997; via review).
   The response depends on whether the stop is expected.
@@ -102,9 +136,9 @@ CC BY (Zenodo 8099040). Other ramp studies give 60% (Becker & Fuchs, unverified)
 |---|---|---|---|
 | S1 | Barnes & Asselman 1991 | peak eye velocity builds over 2-4 cycles | abstract |
 | S2 | Brostek et al. 2017 | 12 people, sinusoid 0.25 Hz, ±15°: gain 1.03 ± 0.09, "zero-latency tracking" | text, figures not |
-| S3 | none on a repeating target; Dowiasch et al. 2023 on a ramp | see "Target hidden" | text in part |
+| S3 | Orban de Xivry et al. 2008 | 6 people, circling 0.15-0.25 Hz, hidden 0.4-1 s: eye speed falls after 152 ms (τ 107 ms) to 0.54-0.85 of target speed; direction keeps turning with the unseen target | text |
 | S3, trend | Whittaker & Eaholtz 1982, as cited by Brostek et al. 2017 | eyes keep oscillating at the old frequency after a sinusoid vanishes | via Brostek |
-| S4 | Robinson et al. 1986; Pola & Wyatt 1997, as cited by Fukushima et al. 2013 | ramp: ~100 ms latency, ~100 ms decay | via review |
+| S4 | Missal & Heinen 2017 (ramp); Barnes et al. 2000 and Trillenberg et al. 1998 (sinusoid) | ramp: decay starts ≈120 ms after the stop, no overshoot; sinusoid: the eye carries on at its learned speed for 150-200 ms (trend, abstracts) | text; abstracts |
 | S5, S6 | Barnes & Asselman 1991 | old timing kept after a period change; next movement follows the preceding sequence | abstract |
 | S7 | Soechting et al. 2010 | 6 people, sums of sines from 0.22 Hz: gain 0.8-0.9 at the lowest frequency, ~0.5 at 3 Hz; lag grows to ~180° at 3.33 Hz | text, tables not |
 | Delay | Brostek et al. 2017 | pursuit onset 141 ± 15 ms | text |

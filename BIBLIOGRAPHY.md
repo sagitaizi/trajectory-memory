@@ -199,7 +199,8 @@ between one mixed-τ recurrent layer and a fast→slow layer split for the memor
 - **Why:** humans tracking a periodic target lock on within a few cycles and then anticipate
   it from a stored velocity/timing memory. The behavioural version of our task. Abstract
   (read): peak eye velocity builds over 2–4 cycles; after a period change the old timing is
-  kept; after an amplitude change the next movement follows the preceding sequence; the
+  kept; after an amplitude change the next movement follows the preceding sequence; with the
+  target lit only 40–320 ms per half-cycle, eye speed decays with τ 0.5–2 s (CogSci S3 trend); the
   prediction is a volley of fixed duration and stored magnitude, timed by a periodicity
   estimator. Full text not read (free: PMC1180117).
 - **Where:** MCSoC introduction; CogSci: Barnes's account (rival), S1, S5, S6
@@ -637,9 +638,29 @@ Notes and how far each was read: `cogsci/materials/reading-pursuit.md`. Entries 
 - **Where:** CogSci S3 (ramp reference).
 
 ### Trillenberg et al., 1998 — "Target anticipation and impairment of smooth pursuit eye movements in schizophrenia"
-- *Experimental Brain Research* 120(3):316–324. doi:10.1007/s002210050405. Abstract snippet only; author list to check.
+- Trillenberg, Heide, Junghanns, Blankenburg, Arolt & Kömpf. *Experimental Brain Research*
+  120(3):316–324. doi:10.1007/s002210050405. Abstract read (PubMed 9628418); 17 patients, 16 controls.
 - **Why:** a sinusoidal target stopped unpredictably: predictive pursuit goes on for 150–200 ms.
 - **Where:** CogSci S4 (trend only).
+
+### Orban de Xivry, Missal & Lefèvre, 2008 — "A dynamic representation of target motion drives predictive smooth pursuit during target blanking"
+- *Journal of Vision* 8(15):6. doi:10.1167/8.15.6. Open access. Text read.
+- **Why:** six people track a circling spot hidden 0.4-1 s: eye speed falls after 152 ms
+  (τ 107 ms) to 0.54-0.85 of target speed, and its direction keeps turning with the unseen
+  target. Also reports Barnes et al. 2000's turnaround result.
+- **Where:** CogSci S3 (the human number), S4.
+
+### Barnes, Barnes & Chakraborti, 2000 — "Ocular pursuit responses to repeated, single-cycle sinusoids reveal behavior compatible with predictive pursuit"
+- *Journal of Neurophysiology* 84(5):2340–2355. doi:10.1152/jn.2000.84.5.2340. Abstract read (PubMed 11067977).
+- **Why:** a target stopped midway through a learned sinusoid: the eye carries on at the
+  learned speed, peaking ≥205 ms later, even when told to fixate.
+- **Where:** CogSci S4 (trend), S1 (delay falls from 121 to 43 ms after one presentation).
+
+### Missal & Heinen, 2017 — "Stopping smooth pursuit"
+- *Philosophical Transactions of the Royal Society B* 372(1718):20160200. doi:10.1098/rstb.2016.0200. Free (PMC5332859). Text read.
+- **Why:** after a stop, eye speed falls after ≈120 ms, exponentially, no overshoot; after a
+  vanish, τ 0.10-0.15 s; in a transient gap it holds at about two-thirds.
+- **Where:** CogSci S4, S3 (ramp reference).
 
 ### Robinson, Gordon & Gordon, 1986 — "A model of the smooth pursuit eye movement system"
 - *Biological Cybernetics* 55:43–57. Via review; authors to check.

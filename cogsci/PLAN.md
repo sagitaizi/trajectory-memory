@@ -445,8 +445,8 @@ Decided:
 
 - [x] Sagi signs off `cogsci/materials/question.md`.
 - [x] D1-D6 settled.
-- [ ] Download the CogSci template; Sagi and Elishai create PCS accounts (by 2027-01-08,
-      two weeks before our submission).
+- [x] Download the CogSci template (2027 version, in `cogsci/paper/template/`; builds with MiKTeX).
+- [ ] Sagi and Elishai create PCS accounts (by 2027-01-08, two weeks before our submission).
 
 ### 2. Reading — Nov 22 – Dec 6
 
@@ -558,7 +558,7 @@ motion known exactly.
 ### 5. Skeleton — Dec 18 – Dec 23
 
 `cogsci/paper/` in the CogSci LaTeX template, anonymised from the first line. Written for
-this audience, not copied from MCSoC. Six pages, references extra:
+this audience, not copied from MCSoC. Six pages; references and the AI-use declaration extra:
 
 | Section | Content | Pages |
 |---|---|---|
@@ -569,7 +569,7 @@ this audience, not copied from MCSoC. Six pages, references extra:
 | 4 Method | the recordings and simulations; each situation and its human counterpart; units and match rule | 0.6 |
 | 5 Results | the comparison table; one subsection per situation; figures for the gap and the rhythm change | 1.6 |
 | 6 Discussion | where the model fits people, where it does not, and why; rival accounts; predictions for new experiments; limits (simulated eye, a catch-up rule not a saccade model, one target) | 0.9 |
-| AI-use statement, acknowledgements | required by CogSci | 0.2 |
+| Declaration of Generative AI Use | tool name, version and purpose; outside the six pages. No acknowledgements at submission (anonymity) | — |
 
 Stressed in the Introduction and Method: the adjust-on/test-on split (D6) is there because the
 question is whether a model that works (reads the motion correctly and keeps the eye in step)
@@ -591,8 +591,9 @@ point is where working well and people agree (gain ~1, no lag).
 - [ ] Elishai's comments in.
 - [ ] Anonymity check: no names, lab, university, funding, repo links or "our previous
       work"; file named `<first two title words>_<date>.pdf`; PDF metadata clean.
-- [ ] Page check in the unchanged template: 6 pages, appendices inside them, fonts embedded.
-- [ ] AI-use statement written.
+- [ ] Page check in the unchanged template: 6 pages, appendices inside them, fonts embedded,
+      `anonymize=true`, no acknowledgements.
+- [ ] Declaration of Generative AI Use written.
 - [ ] Optional anonymised supplement (OSF) for what does not fit.
 - [ ] Submit through PCS by **2027-01-22**.
 
